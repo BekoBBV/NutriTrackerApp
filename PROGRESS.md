@@ -198,6 +198,6 @@ iPhone (Expo Go, SDK 58) showed "hello from NutriScan backend" from the PC at `h
 - `/calculate`: `usdaFdcId` is used only together with `pickedFor` == name; an edited name is searched instead (app must send the scan's `searchTerm` as `pickedFor`).
 - Day dates limited to 2000–2100 (no 500 on `+999999999-12-31`); `today()` has its own `@Transactional`.
 - `StartupSmokeTest`: loads the real application.properties + config + Hikari without a DB; verified it fails on the old `60s` mistake. Tests: **98**.
-- Not changed (needs Berk): week `overGoal` compares past days with the CURRENT goal (documented). Fixing it needs a V2 migration (store the goal per entry/day) -> ask Berk.
+- **Berk decided (2026-11-27): keep it simple.** Week `overGoal` compares past days with the CURRENT goal; changing the goal re-colours past days. Documented in `WeekDto`; no V2 migration. Mention as a known limitation in the README (Phase 8).
 
 **Left:** Berk creates Neon + Render (steps were given in chat) -> Claude tests the deployed URL (label, meal, log, 401) and measures the cold start after 15+ min -> write results here -> set `EXPO_PUBLIC_API_URL` as EAS env var -> DEFENSE Phase 4 -> commit + push.
