@@ -1,0 +1,14 @@
+# Line endings: store and check out text files with LF everywhere (also on Windows),
+# so Git stops converting/warning and Linux builds (Render, Docker) get what we test.
+* text=auto eol=lf
+
+# Windows-only scripts need CRLF.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Binary files: never touch their bytes.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.jar binary

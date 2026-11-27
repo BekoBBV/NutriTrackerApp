@@ -179,8 +179,8 @@ iPhone (Expo Go, SDK 58) showed "hello from NutriScan backend" from the PC at `h
 ## Ideas / known problems
 - ~~Phase 1 idea: "label looks inconsistent" warning~~ → implemented in `LabelScanService`.
 - `samples/label-bg-banana-juice.jpg` is only 570×760 (from the chat attachment). Real iPhone photos are bigger; the app will compress them in Phase 5.
-- Git warns "LF will be replaced by CRLF" on Windows: harmless. Could add a `.gitattributes` later.
-- `mobile/.claude/settings.json` and `mobile/AGENTS.md` were created by the Expo template (not by Berk or Claude). Not committed until Berk decides.
+- ~~Git LF/CRLF warnings~~ -> root `.gitattributes` (LF everywhere, CRLF for .cmd/.bat, images/jars binary), 2026-11-27.
+- Expo template files: `mobile/.claude/` (enabled an Expo Claude plugin) deleted, `mobile/AGENTS.md` (Expo tips) kept and committed (Berk, 2026-11-27).
 
 ## Phase 4 — IN PROGRESS (waiting for Berk's Render + Neon setup)
 **Berk approved:** Render Free (web, Frankfurt, Docker) + Neon Free (Postgres, Frankfurt, permanent); `/api/health` open without key; measure the cold start first, decide about a keep-awake pinger afterwards; APP_KEY = random 32 chars (generated into `.env`).
@@ -200,4 +200,9 @@ iPhone (Expo Go, SDK 58) showed "hello from NutriScan backend" from the PC at `h
 - `StartupSmokeTest`: loads the real application.properties + config + Hikari without a DB; verified it fails on the old `60s` mistake. Tests: **98**.
 - **Berk decided (2026-11-27): keep it simple.** Week `overGoal` compares past days with the CURRENT goal; changing the goal re-colours past days. Documented in `WeekDto`; no V2 migration. Mention as a known limitation in the README (Phase 8).
 
-**Left:** Berk creates Neon + Render (steps were given in chat) -> Claude tests the deployed URL (label, meal, log, 401) and measures the cold start after 15+ min -> write results here -> set `EXPO_PUBLIC_API_URL` as EAS env var -> DEFENSE Phase 4 -> commit + push.
+**Prepared while waiting for Berk (2026-11-27):**
+- `scripts/check-deploy.mjs <URL>`: health, 401 without/wrong key (incl. `/%61pi/log`), label scan, meal scan, calculate, log + day + delete of a test entry. Reads APP_KEY from `.env`, never prints it. ~45 neurons. Locally: all 10 checks pass (label 3.6 s, meal 8.9 s).
+- `render.yaml` Blueprint at the repo root: Render -> New -> Blueprint creates the service (Docker, Frankfurt, free, rootDir backend, health /api/health, deploys only when backend/** changes) and asks for the 7 secrets (`sync: false`). The manual form steps from chat still work too.
+- DEFENSE.md Phase 4 written (cold-start number still to add). The 4 Phase 3 test entries were deleted from the local DB.
+
+**Left:** Berk creates Neon + Render (Blueprint or manual) -> `node scripts/check-deploy.mjs <URL>` -> measure the cold start after 15+ min idle (first line of the script = health time) -> write results here and in DEFENSE -> set `EXPO_PUBLIC_API_URL` as EAS env var -> commit + push.

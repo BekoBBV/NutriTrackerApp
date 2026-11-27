@@ -1,0 +1,108 @@
+// Checks a running NutriScan backend end to end: health, app key, label scan, meal scan,
+// calculate, logging, day view. Use it after every deploy and right before the defense.
+//
+//   node scripts/check-deploy.mjs https://nutriscan-api-xxxx.onrender.com
+//   node scripts/check-deploy.mjs http://localhost:8080
+//
+// The app key is read from .env (APP_KEY) or the APP_KEY environment variable; it is never printed.
+// Cost: one label scan + one meal scan, about 45 Cloudflare neurons (of 10,000 free per day).
+// It logs one test entry and deletes it again at the end.
+import { readFileSync, existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const base = (process.argv[2] ?? "").replace(/\/+$/, "");
+if (!/^https?:\/\//.test(base)) {
+  console.error("Usage: node scripts/check-deploy.mjs <backend URL>");
+  process.exit(2);
+}
+
+function appKey() {
+  if (process.env.APP_KEY) return process.env.APP_KEY.trim();
+  const envFile = join(root, ".env");
+  if (existsSync(envFile)) {
+    const line = readFileSync(envFile, "utf8").split(/\r?\n/).find((l) => l.startsWith("APP_KEY="));
+    if (line) return line.slice("APP_KEY=".length).trim();
+  }
+  console.error("No APP_KEY found in .env or the environment.");
+  process.exit(2);
+}
+const KEY = appKey();
+
+let failures = 0;
+function check(name, ok, detail = "") {
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  - " + detail : ""}`);
+  if (!ok) failures++;
+}
+
+async function call(method, path, { body, form, key = KEY, timeoutMs = 180_000 } = {}) {
+  const headers = {};
+  if (key) headers["X-App-Key"] = key;
+  let payload;
+  if (form) payload = form;
+  else if (body) { payload = JSON.stringify(body); headers["Content-Type"] = "application/json"; }
+  const started = Date.now();
+  const res = await fetch(base + path, { method, headers, body: payload, signal: AbortSignal.timeout(timeoutMs) });
+  const text = await res.text();
+  let json = null;
+  try { json = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
+  return { status: res.status, json, seconds: ((Date.now() - started) / 1000).toFixed(1) };
+}
+
+function image(file, type) {
+  const form = new FormData();
+  form.append("image", new Blob([readFileSync(join(root, "samples", file))], { type }), file);
+  return form;
+}
+
+console.log(`Checking ${base}\n`);
+
+// 1. Health: open without key. On Render's free plan the first call may wake the server (~1 min).
+const health = await call("GET", "/api/health", { key: null });
+check("health without key", health.status === 200 && health.json?.status === "ok",
+  `${health.status} in ${health.seconds}s (a long time here = cold start)`);
+
+// 2. App key protection, including the encoded-path trick found in code review.
+for (const path of ["/api/log", "/%61pi/log"]) {
+  const r = await call("GET", path, { key: null });
+  check(`401 without key: ${path}`, r.status === 401 && r.json?.error === "UNAUTHORIZED", String(r.status));
+}
+const wrong = await call("GET", "/api/log", { key: "wrong-key" });
+check("401 with wrong key", wrong.status === 401, String(wrong.status));
+
+// 3. Label scan (vision model).
+const label = await call("POST", "/api/scan/label", { form: image("label-bg-banana-juice.jpg", "image/jpeg") });
+check("label scan", label.status === 200 && label.json?.energyKcal === 17.6,
+  `${label.status} in ${label.seconds}s, model=${label.json?.model}, kcal/100=${label.json?.energyKcal}`);
+
+// 4. Meal scan (vision + text model + USDA) and calculate.
+const meal = await call("POST", "/api/scan/meal", { form: image("meal-chicken-rice-zucchini.webp", "image/webp") });
+const items = meal.json?.items ?? [];
+check("meal scan", meal.status === 200 && items.length > 0 && meal.json?.models?.vision && meal.json?.models?.text,
+  `${meal.status} in ${meal.seconds}s, ${items.length} foods, matched: ${items.filter((i) => i.usdaFdcId).length}`);
+
+const calc = await call("POST", "/api/nutrition/calculate", {
+  body: { items: items.map((i) => ({ name: i.searchTerm, grams: i.estimatedGrams ?? 100, usdaFdcId: i.usdaFdcId, pickedFor: i.searchTerm })) },
+});
+check("calculate", calc.status === 200 && calc.json?.totals?.kcal > 0,
+  `${calc.status} in ${calc.seconds}s, total ${calc.json?.totals?.kcal} kcal`);
+
+// 5. Log one entry (database write), read the day, delete it again.
+const logged = await call("POST", "/api/log", {
+  body: { name: "check-deploy test entry", source: "MANUAL", mealType: "SNACK", amount: 100, unit: "g",
+          per100: { kcal: 100, proteinG: 1, carbsG: 1, fatG: 1 } },
+});
+check("log entry (database write)", logged.status === 201 && logged.json?.kcal === 100, String(logged.status));
+
+const day = await call("GET", "/api/log");
+const found = day.json?.meals?.some((m) => m.entries.some((e) => e.id === logged.json?.id));
+check("day view contains it", day.status === 200 && found, `${day.status}, total ${day.json?.totals?.kcal} kcal`);
+
+if (logged.json?.id) {
+  const del = await call("DELETE", `/api/log/${logged.json.id}`);
+  check("delete test entry", del.status === 204, String(del.status));
+}
+
+console.log(`\n${failures === 0 ? "ALL CHECKS PASSED" : failures + " CHECK(S) FAILED"}`);
+process.exit(failures === 0 ? 0 : 1);

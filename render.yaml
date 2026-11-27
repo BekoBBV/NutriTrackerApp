@@ -1,0 +1,39 @@
+# Render Blueprint: the NutriScan backend as code (https://render.com/docs/blueprint-spec).
+# Use it in Render: New -> Blueprint -> pick this repo. Render reads this file, creates the
+# service and asks for every "sync: false" value (the secrets) in the dashboard.
+# Secrets are NEVER written in this file.
+services:
+  - type: web
+    runtime: docker
+    name: nutriscan-api
+    region: frankfurt        # close to Bulgaria; can't be changed after creation
+    plan: free               # 0.1 CPU, 512 MB RAM, sleeps after 15 min without traffic
+    branch: main
+    rootDir: backend         # the Spring Boot project inside this monorepo
+    dockerfilePath: ./Dockerfile   # relative to rootDir
+    dockerContext: .               # build context = rootDir (backend/)
+    healthCheckPath: /api/health   # open without the app key, touches no DB and no AI
+    autoDeployTrigger: commit      # every push to main redeploys...
+    buildFilter:
+      paths:
+        - backend/**               # ...but only if something in backend/ changed (saves free build minutes)
+    envVars:
+      # Cloudflare Workers AI
+      - key: CF_ACCOUNT_ID
+        sync: false
+      - key: CF_API_TOKEN
+        sync: false
+      # USDA FoodData Central
+      - key: USDA_API_KEY
+        sync: false
+      # Neon PostgreSQL, DIRECT connection (no -pooler):
+      # jdbc:postgresql://<host>/neondb?sslmode=require&channelBinding=require
+      - key: DB_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      # Same value as APP_KEY in the local .env (the app sends it as X-App-Key)
+      - key: APP_KEY
+        sync: false

@@ -103,3 +103,30 @@ A: Twice: Bean Validation on the request (e.g. amount > 0, unit "g" or "ml", goa
 - I decided: the V1 SQL after reading it, what "verified" means, the Sofia time zone, averaging protein over logged days, adding per-100 values to /calculate.
 - The AI proposed and I accepted: CHECK constraints, DOUBLE PRECISION for Double, a single-row profile table, the injected Clock.
 - The AI wrote: the Phase 3 classes, the migration and the tests (86 total).
+
+---
+
+## Phase 4 — Deploy the backend
+
+**Q: Where does the backend run, and why there?**
+A: On Render's free plan (Docker web service, Frankfurt) with the database on Neon's free plan (Postgres, Frankfurt). I compared Render, Railway, Fly.io, Koyeb, Neon and Supabase on their current pricing pages. Render is the only free option with 512 MB for a Java server; its own free database is deleted after 30 days, so the database lives on Neon, which is free permanently. Cost: 0 €. Price: the server sleeps after 15 minutes without traffic and needs about a minute to wake up.
+
+**Q: How is the backend packaged?**
+A: A two-stage Dockerfile: stage 1 compiles with Maven on a JDK image, stage 2 copies only the jar into a small JRE image and runs it as a non-root user. Java flags keep it inside 512 MB (`MaxRAMPercentage=70`, serial GC); measured locally it uses about 290 MB. `render.yaml` describes the whole Render service as code; secrets are only placeholders there.
+
+**Q: How is the API protected? Is that real security?**
+A: Every `/api/**` request needs the right `X-App-Key` header, otherwise 401 (`AppKeyFilter`). The key is compared in constant time. Only `/api/health` is open for Render's health check. It is NOT real authentication: the key is inside the app and could be extracted. It stops random internet traffic from using my AI quota and database. A code review found that `/%61pi/log` (an encoded "a") skipped the filter because it checked the raw URL; I confirmed it live and fixed it by checking the decoded path Spring routes on. There's a test for exactly that URL.
+
+**Q: Where are the keys on the server?**
+A: In Render's environment settings, entered by me in the dashboard. The repo only has variable names (`.env.example`, `render.yaml` with `sync: false`). Locally they're in `.env`, which is git-ignored and never committed (checked in the history).
+
+**Q: Why these database pool and timeout settings?**
+A: Neon's free plan pauses after 5 minutes without queries and has 100 compute-hours a month, so the pool keeps at most 3 connections, none when idle, and replaces each after 4 minutes. Flyway uses the direct connection because Neon's pooler doesn't support Flyway's locks. Timeouts: Cloudflare 30 s, USDA 8 s, so a hanging service can't keep the phone waiting for minutes.
+
+**Q: How do you know the deployment works?**
+A: `node scripts/check-deploy.mjs <URL>` checks health, 401 without key (including the encoded-URL trick), label scan, meal scan, calculate and a database write/delete. I also added a startup smoke test after a config typo (`60s` instead of milliseconds) passed all unit tests but crashed the real start.
+
+**What I decided vs. what the AI wrote (Phase 4)**
+- I decided: Render + Neon (0 €), keep `/api/health` open, measure the cold start before deciding about a keep-awake pinger, keep the week chart simple (past days use the current goal).
+- The AI proposed and I accepted: Docker multi-stage build, the app-key filter design, pool settings for Neon, per-service timeouts, the Blueprint file.
+- The AI wrote: Dockerfile, render.yaml, AppKeyFilter/SecurityConfig, the check script and tests (98 total). The code review that found the URL bypass was run at my request.
