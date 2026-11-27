@@ -2,17 +2,26 @@ package com.bekob.nutriscan.scan;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.bekob.nutriscan.ai.TextParser;
 import com.bekob.nutriscan.common.AiQuotaExceededException;
 import com.bekob.nutriscan.common.BadInputException;
 import com.bekob.nutriscan.common.ExternalApiException;
+import com.bekob.nutriscan.nutrition.UsdaClient;
+import com.bekob.nutriscan.nutrition.UsdaFood;
 
 import tools.jackson.databind.json.JsonMapper;
 
-/** Both AI models are fakes: tests run without network or quota. */
+/** Both AI models and USDA are fakes: tests run without network or quota. */
 class MealScanServiceTest {
 
     private static final String VISION = "@cf/google/gemma-4-26b-a4b-it";
@@ -21,71 +30,145 @@ class MealScanServiceTest {
 
     private static final String PLATE = """
             {"isFood": true, "items": [
-              {"name": "grilled chicken breast", "estimatedGrams": 150},
               {"name": "white rice", "estimatedGrams": "about 200 g"},
+              {"name": "pan-seared chicken breast", "estimatedGrams": 150},
               {"name": "creamed spinach", "estimatedGrams": null}]}""";
 
-    /** Text model fake: prefixes "usda " so we can see the terms were used. */
-    private static final TextParser WORKING_TEXT = names -> new TextParser.SearchTermsResult(
-            names.stream().map(n -> "usda " + n).toList(), TEXT);
+    // Real USDA results seen live on 2026-11-27 (trimmed).
+    private static final UsdaFood RICE_GLUTINOUS = food(2708422, "Rice, white, cooked, glutinous", 96.0);
+    private static final UsdaFood RICE_PLAIN = food(2708408, "Rice, white, cooked, no added fat", 129.0);
+    private static final UsdaFood CHICKEN_GROUND = food(171117, "Chicken, ground, crumbles, cooked, pan-browned", 189.0);
+    private static final UsdaFood SPINACH = food(2709628, "Spinach, creamed", 90.0);
 
-    private MealScanService service(LabelScanServiceTest.FakeVision vision, TextParser text) {
-        return new MealScanService(vision, new MealReadingParser(JsonMapper.builder().build()), text);
+    private static UsdaFood food(long id, String description, Double kcal) {
+        return new UsdaFood(id, description, "Survey (FNDDS)", kcal, 1.0, 1.0, 1.0, null);
+    }
+
+    /**
+     * Text model fake: search terms = "t:" + name; picks come from a script.
+     * Throws the given exception from the chosen step to simulate outages.
+     */
+    static class FakeText implements TextParser {
+        List<Integer> picks = List.of();
+        RuntimeException failTerms;
+        RuntimeException failPicks;
+        final List<List<PickQuestion>> askedPicks = new ArrayList<>();
+
+        @Override
+        public SearchTermsResult toUsdaSearchTerms(List<String> names) {
+            if (failTerms != null) {
+                throw failTerms;
+            }
+            return new SearchTermsResult(names.stream().map(n -> "t:" + n).toList(), TEXT);
+        }
+
+        @Override
+        public PickResult pickBestOptions(List<PickQuestion> questions) {
+            askedPicks.add(questions);
+            if (failPicks != null) {
+                throw failPicks;
+            }
+            return new PickResult(picks, TEXT);
+        }
+    }
+
+    private final UsdaClient usda = mock(UsdaClient.class);
+    private final FakeText text = new FakeText();
+
+    @BeforeEach
+    void usdaReturnsLiveLikeCandidates() {
+        when(usda.search("t:white rice")).thenReturn(List.of(RICE_GLUTINOUS, RICE_PLAIN));
+        when(usda.search("t:pan-seared chicken breast")).thenReturn(List.of(CHICKEN_GROUND));
+        when(usda.search("t:creamed spinach")).thenReturn(List.of(SPINACH));
+    }
+
+    private MealScanService service(LabelScanServiceTest.FakeVision vision) {
+        return new MealScanService(vision, new MealReadingParser(JsonMapper.builder().build()), text, usda);
     }
 
     @Test
-    void returnsItemsWithSearchTermsGramsAndBothModels() {
+    void aiPicksAmongRealUsdaEntriesAndBothModelsAreReported() {
+        text.picks = List.of(1, -1, 0); // plain rice; "no option is chicken breast"; spinach
         var vision = new LabelScanServiceTest.FakeVision().answer(PLATE, "stop");
 
-        MealScanDto dto = service(vision, WORKING_TEXT).scanMeal(IMAGE, "image/jpeg");
+        MealScanDto dto = service(vision).scanMeal(IMAGE, "image/jpeg");
 
         assertThat(dto.models().vision()).isEqualTo(VISION);
         assertThat(dto.models().text()).isEqualTo(TEXT);
         assertThat(dto.items()).extracting(MealScanDto.Item::detectedName)
-                .containsExactly("grilled chicken breast", "white rice", "creamed spinach");
-        assertThat(dto.items()).extracting(MealScanDto.Item::searchTerm)
-                .containsExactly("usda grilled chicken breast", "usda white rice", "usda creamed spinach");
-        assertThat(dto.items()).extracting(MealScanDto.Item::estimatedGrams).containsExactly(150, 200, null);
-        assertThat(dto.warnings()).contains(MealScanService.ESTIMATE_WARNING)
-                .anyMatch(w -> w.startsWith("No weight estimate for \"creamed spinach\""));
+                .containsExactly("white rice", "pan-seared chicken breast", "creamed spinach");
+        assertThat(dto.items()).extracting(MealScanDto.Item::estimatedGrams).containsExactly(200, 150, null);
+        assertThat(dto.items()).extracting(MealScanDto.Item::usdaDescription)
+                .containsExactly("Rice, white, cooked, no added fat", null, "Spinach, creamed");
+        assertThat(dto.items()).extracting(MealScanDto.Item::matchedBy).containsExactly("ai", null, "ai");
+        assertThat(dto.warnings())
+                .contains(MealScanService.ESTIMATE_WARNING)
+                .anyMatch(w -> w.startsWith("No weight estimate for \"creamed spinach\""))
+                .anyMatch(w -> w.startsWith("No good USDA match for \"pan-seared chicken breast\""));
+        // The model was shown the food as seen on the plate plus the real USDA names.
+        assertThat(text.askedPicks.getFirst().getFirst().options())
+                .containsExactly("Rice, white, cooked, glutinous", "Rice, white, cooked, no added fat");
     }
 
     @Test
     void neverReturnsCaloriesEvenIfTheModelSendsThem() {
+        text.picks = List.of(1);
         var vision = new LabelScanServiceTest.FakeVision().answer("""
                 {"isFood": true, "items": [{"name": "white rice", "estimatedGrams": 200, "kcal": 999}]}""", "stop");
 
-        MealScanDto dto = service(vision, WORKING_TEXT).scanMeal(IMAGE, "image/jpeg");
+        service(vision).scanMeal(IMAGE, "image/jpeg");
 
         // MealScanDto.Item has no calorie field at all: the AI can't sneak a number in.
         assertThat(MealScanDto.Item.class.getRecordComponents()).extracting("name")
-                .containsExactly("detectedName", "searchTerm", "estimatedGrams");
-        assertThat(dto.items()).hasSize(1);
+                .doesNotContain("kcal", "calories", "energy");
     }
 
     @Test
-    void textModelFailureKeepsTheVisionResult() {
+    void failedPickFallsBackToTheRule() {
+        text.failPicks = new ExternalApiException("busy");
         var vision = new LabelScanServiceTest.FakeVision().answer(PLATE, "stop");
-        TextParser broken = names -> {
-            throw new ExternalApiException("busy");
-        };
 
-        MealScanDto dto = service(vision, broken).scanMeal(IMAGE, "image/jpeg");
+        MealScanDto dto = service(vision).scanMeal(IMAGE, "image/jpeg");
+
+        assertThat(dto.items()).extracting(MealScanDto.Item::matchedBy).containsOnly("rule");
+        // The rule's known weakness, kept visible: first full match = glutinous rice.
+        assertThat(dto.items().getFirst().usdaDescription()).isEqualTo("Rice, white, cooked, glutinous");
+        assertThat(dto.warnings()).anyMatch(w -> w.startsWith("USDA matches were chosen by a simple rule"));
+    }
+
+    @Test
+    void failedSearchTermsKeepTheVisionResultAndSkipTheAiPick() {
+        text.failTerms = new ExternalApiException("busy");
+        when(usda.search(anyString())).thenReturn(List.of());
+        var vision = new LabelScanServiceTest.FakeVision().answer(PLATE, "stop");
+
+        MealScanDto dto = service(vision).scanMeal(IMAGE, "image/jpeg");
 
         assertThat(dto.models().text()).isNull();
         assertThat(dto.items()).extracting(MealScanDto.Item::searchTerm)
-                .containsExactly("grilled chicken breast", "white rice", "creamed spinach");
+                .containsExactly("white rice", "pan-seared chicken breast", "creamed spinach");
+        assertThat(text.askedPicks).isEmpty();
         assertThat(dto.warnings()).anyMatch(w -> w.startsWith("Food names could not be optimized"));
     }
 
     @Test
-    void usedUpQuotaIsNotHiddenByTheFallback() {
+    void usdaOutageStillReturnsTheFoods() {
+        when(usda.search(anyString())).thenThrow(new ExternalApiException("USDA down"));
         var vision = new LabelScanServiceTest.FakeVision().answer(PLATE, "stop");
-        TextParser noQuota = names -> {
-            throw new AiQuotaExceededException("limit");
-        };
 
-        assertThatThrownBy(() -> service(vision, noQuota).scanMeal(IMAGE, "image/jpeg"))
+        MealScanDto dto = service(vision).scanMeal(IMAGE, "image/jpeg");
+
+        assertThat(dto.items()).hasSize(3).allMatch(i -> i.usdaFdcId() == null);
+        assertThat(text.askedPicks).isEmpty();
+        assertThat(dto.warnings()).anyMatch(w -> w.startsWith("USDA could not be reached"));
+    }
+
+    @Test
+    void usedUpQuotaIsNotHiddenByAnyFallback() {
+        text.failPicks = new AiQuotaExceededException("limit");
+        var vision = new LabelScanServiceTest.FakeVision().answer(PLATE, "stop");
+
+        assertThatThrownBy(() -> service(vision).scanMeal(IMAGE, "image/jpeg"))
                 .isInstanceOf(AiQuotaExceededException.class);
     }
 
@@ -93,18 +176,19 @@ class MealScanServiceTest {
     void photoWithoutFoodIsBadInput() {
         var vision = new LabelScanServiceTest.FakeVision().answer("{\"isFood\": false}", "stop");
 
-        assertThatThrownBy(() -> service(vision, WORKING_TEXT).scanMeal(IMAGE, "image/jpeg"))
+        assertThatThrownBy(() -> service(vision).scanMeal(IMAGE, "image/jpeg"))
                 .isInstanceOf(BadInputException.class)
                 .hasMessageContaining("No food recognized");
     }
 
     @Test
     void retriesOnceOnInvalidJsonLikeTheLabelScan() {
+        text.picks = List.of(1, 0, 0);
         var vision = new LabelScanServiceTest.FakeVision()
                 .answer("Here is what I see: rice and chicken.", "stop")
                 .answer(PLATE, "stop");
 
-        MealScanDto dto = service(vision, WORKING_TEXT).scanMeal(IMAGE, "image/jpeg");
+        MealScanDto dto = service(vision).scanMeal(IMAGE, "image/jpeg");
 
         assertThat(dto.items()).hasSize(3);
         assertThat(vision.calls).isEqualTo(2);

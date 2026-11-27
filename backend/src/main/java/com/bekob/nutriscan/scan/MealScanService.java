@@ -2,6 +2,7 @@ package com.bekob.nutriscan.scan;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,15 +12,24 @@ import com.bekob.nutriscan.ai.TextParser;
 import com.bekob.nutriscan.ai.VisionProvider;
 import com.bekob.nutriscan.common.BadInputException;
 import com.bekob.nutriscan.common.ExternalApiException;
+import com.bekob.nutriscan.nutrition.UsdaClient;
+import com.bekob.nutriscan.nutrition.UsdaFood;
+import com.bekob.nutriscan.nutrition.UsdaMatcher;
 
 /**
- * Meal photo -> list of foods with estimated grams. Uses TWO Cloudflare models:
+ * Meal photo -> list of foods with estimated grams and the USDA entry each one will use.
+ * Uses TWO Cloudflare models:
  * <ol>
  *   <li>vision model: which foods are on the plate and roughly how many grams;</li>
- *   <li>text model: turns each name into a USDA search term.</li>
+ *   <li>text model: (a) turns each name into a USDA search term, (b) picks the best of the
+ *       real USDA search results for each food.</li>
  * </ol>
- * No calories here: the AI only RECOGNIZES. Numbers come later from USDA, after the user
- * has confirmed the foods and grams.
+ * No calories here: the AI only RECOGNIZES and CHOOSES among USDA entries. The numbers come
+ * from USDA in {@code /api/nutrition/calculate}, after the user has confirmed foods and grams.
+ *
+ * <p>Every step after the vision call has a fallback, because the vision result has already
+ * cost quota: losing it to a hiccup in a later step would be wasteful. A used-up daily quota
+ * ({@code AiQuotaExceededException}) is never hidden by a fallback.
  */
 @Service
 public class MealScanService {
@@ -39,15 +49,20 @@ public class MealScanService {
             """;
 
     static final String ESTIMATE_WARNING = "Gram amounts are AI estimates from the photo. Please check them before calculating.";
+    static final String MATCHED_BY_AI = "ai";
+    static final String MATCHED_BY_RULE = "rule";
 
     private final VisionJsonReader visionReader;
     private final MealReadingParser parser;
     private final TextParser textParser;
+    private final UsdaClient usdaClient;
 
-    public MealScanService(VisionProvider visionProvider, MealReadingParser parser, TextParser textParser) {
+    public MealScanService(VisionProvider visionProvider, MealReadingParser parser,
+                           TextParser textParser, UsdaClient usdaClient) {
         this.visionReader = new VisionJsonReader(visionProvider);
         this.parser = parser;
         this.textParser = textParser;
+        this.usdaClient = usdaClient;
     }
 
     public MealScanDto scanMeal(byte[] image, String mimeType) {
@@ -57,36 +72,107 @@ public class MealScanService {
         if (!meal.food() || meal.items().isEmpty()) {
             throw new BadInputException("No food recognized in the photo. Try a photo from above with the whole plate visible.");
         }
+        List<MealReading.Item> foods = meal.items();
+        List<String> names = foods.stream().map(MealReading.Item::name).toList();
 
         List<String> warnings = new ArrayList<>();
         warnings.add(ESTIMATE_WARNING);
-        List<String> names = meal.items().stream().map(MealReading.Item::name).toList();
+        for (MealReading.Item food : foods) {
+            if (food.estimatedGrams() == null) {
+                warnings.add("No weight estimate for \"" + food.name() + "\"; please enter the grams.");
+            }
+        }
 
         // Step 2, text model: names -> USDA search terms.
-        List<String> searchTerms;
-        String textModel;
+        List<String> searchTerms = names;
+        String textModel = null;
         try {
             TextParser.SearchTermsResult terms = textParser.toUsdaSearchTerms(names);
             searchTerms = terms.searchTerms();
             textModel = terms.model();
         } catch (ExternalApiException e) {
-            // The vision result already cost quota; don't throw it away because step 2 failed.
-            // The detected names are still usable search terms, just less precise.
-            // (A used-up daily quota is a different exception and is NOT caught here.)
             log.warn("Text model unavailable, using detected names as search terms: {}", e.getMessage());
-            searchTerms = names;
-            textModel = null;
             warnings.add("Food names could not be optimized for the USDA search; you may need to edit them.");
         }
 
-        List<MealScanDto.Item> items = new ArrayList<>();
-        for (int i = 0; i < meal.items().size(); i++) {
-            MealReading.Item item = meal.items().get(i);
-            items.add(new MealScanDto.Item(item.name(), searchTerms.get(i), item.estimatedGrams()));
-            if (item.estimatedGrams() == null) {
-                warnings.add("No weight estimate for \"" + item.name() + "\"; please enter the grams.");
+        // Step 3, USDA: real candidate entries for every food (only ones with a kcal value).
+        List<List<UsdaFood>> candidates = new ArrayList<>();
+        try {
+            for (String term : searchTerms) {
+                candidates.add(usdaClient.search(term).stream().filter(f -> f.kcal() != null).toList());
             }
+        } catch (ExternalApiException e) {
+            log.warn("USDA unavailable during meal scan: {}", e.getMessage());
+            warnings.add("USDA could not be reached, so no foods were matched yet. Calculating will try again.");
+            candidates = foods.stream().map(f -> List.<UsdaFood>of()).toList();
+        }
+
+        // Step 4, text model: pick the best USDA entry per food (or the fallback rule).
+        List<Match> matches = pickMatches(foods, searchTerms, candidates, textModel != null, warnings);
+
+        List<MealScanDto.Item> items = new ArrayList<>();
+        for (int i = 0; i < foods.size(); i++) {
+            MealReading.Item food = foods.get(i);
+            Match m = matches.get(i);
+            if (m.food() == null && !candidates.get(i).isEmpty()) {
+                warnings.add("No good USDA match for \"" + food.name() + "\"; please edit the name.");
+            }
+            items.add(new MealScanDto.Item(food.name(), searchTerms.get(i), food.estimatedGrams(),
+                    m.food() == null ? null : m.food().fdcId(),
+                    m.food() == null ? null : m.food().description(),
+                    m.food() == null ? null : m.by()));
         }
         return new MealScanDto(new MealScanDto.Models(read.model(), textModel), List.copyOf(items), List.copyOf(warnings));
+    }
+
+    /** One USDA food per meal item (food == null: no match), and how it was chosen. */
+    private record Match(UsdaFood food, String by) {
+    }
+
+    private List<Match> pickMatches(List<MealReading.Item> foods, List<String> searchTerms,
+                                    List<List<UsdaFood>> candidates, boolean textModelWorks, List<String> warnings) {
+        // Ask the text model only about foods that have candidates; remember which item each question is.
+        List<Integer> asked = new ArrayList<>();
+        List<TextParser.PickQuestion> questions = new ArrayList<>();
+        for (int i = 0; i < foods.size(); i++) {
+            if (!candidates.get(i).isEmpty()) {
+                asked.add(i);
+                questions.add(new TextParser.PickQuestion(foods.get(i).name(),
+                        candidates.get(i).stream().map(UsdaFood::description).toList()));
+            }
+        }
+
+        List<Match> matches = new ArrayList<>();
+        for (int i = 0; i < foods.size(); i++) {
+            matches.add(new Match(null, null));
+        }
+        if (questions.isEmpty()) {
+            return matches;
+        }
+
+        if (textModelWorks) {
+            try {
+                List<Integer> picks = textParser.pickBestOptions(questions).picks();
+                for (int q = 0; q < asked.size(); q++) {
+                    int item = asked.get(q);
+                    int pick = picks.get(q);
+                    // -1 = the model found no option that is the same food: leave it unmatched.
+                    if (pick >= 0) {
+                        matches.set(item, new Match(candidates.get(item).get(pick), MATCHED_BY_AI));
+                    }
+                }
+                return matches;
+            } catch (ExternalApiException e) {
+                log.warn("Text model could not pick USDA matches, using the rule: {}", e.getMessage());
+                warnings.add("USDA matches were chosen by a simple rule; please check them.");
+            }
+        }
+
+        // Fallback: the simple, free rule.
+        for (int item : asked) {
+            Optional<UsdaFood> best = UsdaMatcher.pickBest(searchTerms.get(item), candidates.get(item));
+            matches.set(item, new Match(best.orElse(null), MATCHED_BY_RULE));
+        }
+        return matches;
     }
 }

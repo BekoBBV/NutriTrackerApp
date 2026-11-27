@@ -55,3 +55,27 @@ A: I ran a code review over the Phase 1 code. It found 10 issues. Two examples: 
 - I decided/approved: loading secrets from `.env` via `spring.config.import`, deleting the DB-dependent `contextLoads` test, the response field names, creating the `nutriscan` role (not superuser) and database in pgAdmin.
 - The AI proposed and I accepted: magic-byte image check, the warning rules and thresholds, hand-written defensive JSON parsing, one retry max, mapping Cloudflare codes 3036/3040.
 - The AI wrote: all Phase 1 Java classes and the 25 tests. The parser test uses a real Cloudflare response captured with the test script.
+
+---
+
+## Phase 2 — Meal photo, USDA, text LLM
+
+**Q: Walk me through a meal photo.**
+A: `POST /api/scan/meal` → (1) Gemma 4 (vision) lists the foods and estimates grams, as JSON, no calories. (2) Mistral Small 3.1 (text) turns each name into a USDA search term ("roasted zucchini" → "zucchini cooked"). (3) The backend searches USDA (top 5 real entries per food). (4) Mistral picks the best entry per food by number. The response shows foods, grams, the chosen USDA entry and both model IDs. The user edits it in the app, then `POST /api/nutrition/calculate` loads those USDA foods and scales per-100 g values to the grams **in Java**. File: `scan/MealScanService.java`.
+
+**Q: Where are the two Cloudflare models, and why two?**
+A: Both go through `ai/cloudflare/CloudflareClient.run(...)`. Vision: `CloudflareVisionProvider` (Gemma 4) sees the photo. Text: `CloudflareTextParser` (Mistral Small 3.1) works on words: search terms and choosing among USDA entries. Every meal response has `"models": {"vision": ..., "text": ...}` so this is visible.
+
+**Q: The AI chooses the USDA entry. Isn't that the AI deciding the calories?**
+A: No. It only picks a NUMBER from a list of real USDA entries that I fetched; it never writes a food name or a value. An out-of-range number is ignored (no match). The kcal come from USDA and are scaled in `NutritionMath.scale`. Without the pick, a simple word rule chose "Rice, white, cooked, glutinous" and "Chicken, ground" for my test plate; I tried improving the rule on 10 foods and it stayed unreliable, so I decided to let the text model choose. The rule is still the fallback.
+
+**Q: What happens if a service is down halfway through a scan?**
+A: The vision call already used quota, so I don't throw its result away. Text model down → detected names become the search terms, matches come from the rule, warning shown. USDA down → foods returned without a match, warning shown; calculate tries again. Only "daily AI quota used up" stops the scan (503), because then nothing else would work either.
+
+**Q: Something you learned from testing against the real APIs?**
+A: Three things the docs didn't tell me: Foundation foods have no kcal under nutrient 1008 (they use 2047/2048, so the code falls back); USDA's food-by-ID response has a different nutrient shape than its search; and Mistral with a JSON schema of objects with integer fields got stuck writing spaces until the token limit, a plain number list works. Each one is now covered by a test with the real response.
+
+**What I decided vs. what the AI wrote (Phase 2)**
+- I decided: add the FNDDS dataset, show both model IDs, keep `/calculate` AI-free, and, after the live test showed the word rule picked wrong foods, to let the text model pick among USDA entries during the scan.
+- The AI proposed and I accepted: the fallbacks after the vision call, the key in a header instead of the URL, the number-list answer format.
+- The AI wrote: the Phase 2 Java classes and the 68 tests; it captured the real USDA/Mistral fixtures.

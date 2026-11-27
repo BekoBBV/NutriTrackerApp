@@ -29,7 +29,7 @@ public class NutritionService {
         for (CalculateRequest.Item item : items) {
             String name = item.name().strip();
             double grams = item.grams();
-            Optional<UsdaFood> match = UsdaMatcher.pickBest(name, usdaClient.search(name));
+            Optional<UsdaFood> match = findFood(item, name, warnings);
 
             if (match.isEmpty()) {
                 warnings.add("USDA has no match for \"" + name + "\". Try a simpler name (e.g. \"rice white cooked\").");
@@ -57,6 +57,21 @@ public class NutritionService {
                 NutritionMath.round1(kcal), NutritionMath.round1(protein),
                 NutritionMath.round1(carbs), NutritionMath.round1(fat));
         return new CalculationDto(SOURCE, List.copyOf(results), totals, List.copyOf(warnings));
+    }
+
+    /**
+     * The USDA food for one item: the exact one picked during the meal scan if its ID was sent,
+     * otherwise a name search with the fallback rule (no AI here, so recalculating is free).
+     */
+    private Optional<UsdaFood> findFood(CalculateRequest.Item item, String name, List<String> warnings) {
+        if (item.usdaFdcId() != null) {
+            Optional<UsdaFood> picked = usdaClient.getFood(item.usdaFdcId()).filter(f -> f.kcal() != null);
+            if (picked.isPresent()) {
+                return picked;
+            }
+            warnings.add("USDA food " + item.usdaFdcId() + " is not available; searched for \"" + name + "\" instead.");
+        }
+        return UsdaMatcher.pickBest(name, usdaClient.search(name));
     }
 
     private static double orZero(Double v) {

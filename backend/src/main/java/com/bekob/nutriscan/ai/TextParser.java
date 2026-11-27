@@ -16,7 +16,26 @@ public interface TextParser {
      */
     SearchTermsResult toUsdaSearchTerms(List<String> foodNames);
 
+    /**
+     * For each food, picks which of the given database entries matches it best.
+     * The model only CHOOSES among real entries; it never writes a name or a number itself.
+     *
+     * @return one index per question (into its options), or -1 if no option fits; same order
+     */
+    PickResult pickBestOptions(List<PickQuestion> questions);
+
     /** @param searchTerms same size and order as the input names */
     record SearchTermsResult(List<String> searchTerms, String model) {
+    }
+
+    /**
+     * @param food    what the food is, e.g. "pan-seared chicken breast with sauce"
+     * @param options candidate entries, e.g. USDA descriptions
+     */
+    record PickQuestion(String food, List<String> options) {
+    }
+
+    /** @param picks one per question: index into its options, or -1 for "none fits" */
+    record PickResult(List<Integer> picks, String model) {
     }
 }

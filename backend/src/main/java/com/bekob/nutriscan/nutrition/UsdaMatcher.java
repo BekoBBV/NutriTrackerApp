@@ -8,7 +8,12 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Picks the best USDA food for a search term, with a simple, predictable rule.
+ * FALLBACK picker: chooses a USDA food for a search term with a simple, free, predictable rule.
+ *
+ * <p>Normally the text model picks during the meal scan (it sees the dish and all candidates).
+ * This rule is used when that isn't possible: the user typed or edited a name, or the text model
+ * was unavailable. Live tests showed its limits: for "rice white cooked" it takes USDA's first
+ * full match, "glutinous" rice, which is why the AI pick exists.
  *
  * <p>USDA's own ranking isn't enough: "spinach creamed" ranks "Babyfood, vegetables, spinach,
  * creamed" high, and "roasted zucchini" returns "Bread, zucchini" first. So:
@@ -19,12 +24,12 @@ import java.util.stream.Collectors;
  * </ol>
  * The chosen description is returned to the app, so the user always sees what was used.
  */
-final class UsdaMatcher {
+public final class UsdaMatcher {
 
     private UsdaMatcher() {
     }
 
-    static Optional<UsdaFood> pickBest(String searchTerm, List<UsdaFood> candidates) {
+    public static Optional<UsdaFood> pickBest(String searchTerm, List<UsdaFood> candidates) {
         List<UsdaFood> usable = candidates.stream().filter(f -> f.kcal() != null).toList();
         if (usable.isEmpty()) {
             return Optional.empty();

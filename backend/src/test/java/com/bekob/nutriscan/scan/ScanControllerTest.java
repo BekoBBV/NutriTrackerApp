@@ -46,7 +46,8 @@ class ScanControllerTest {
     void mealScanReturnsItemsAndBothModelIds() throws Exception {
         when(mealScanService.scanMeal(any(), eq("image/jpeg"))).thenReturn(new MealScanDto(
                 new MealScanDto.Models("@cf/google/gemma-4-26b-a4b-it", "@cf/mistralai/mistral-small-3.1-24b-instruct"),
-                List.of(new MealScanDto.Item("white rice", "rice white cooked", 200)),
+                List.of(new MealScanDto.Item("white rice", "rice white cooked", 200,
+                        2708408L, "Rice, white, cooked, no added fat", "ai")),
                 List.of(MealScanService.ESTIMATE_WARNING)));
 
         mockMvc.perform(multipart("/api/scan/meal")
@@ -55,7 +56,9 @@ class ScanControllerTest {
                 .andExpect(jsonPath("$.models.vision").value("@cf/google/gemma-4-26b-a4b-it"))
                 .andExpect(jsonPath("$.models.text").value("@cf/mistralai/mistral-small-3.1-24b-instruct"))
                 .andExpect(jsonPath("$.items[0].searchTerm").value("rice white cooked"))
-                .andExpect(jsonPath("$.items[0].estimatedGrams").value(200));
+                .andExpect(jsonPath("$.items[0].estimatedGrams").value(200))
+                .andExpect(jsonPath("$.items[0].usdaFdcId").value(2708408))
+                .andExpect(jsonPath("$.items[0].matchedBy").value("ai"));
     }
 
     @Test

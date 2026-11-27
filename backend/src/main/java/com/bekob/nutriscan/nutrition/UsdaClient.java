@@ -3,6 +3,7 @@ package com.bekob.nutriscan.nutrition;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,7 +27,7 @@ public class UsdaClient {
 
     private static final Logger log = LoggerFactory.getLogger(UsdaClient.class);
 
-    // USDA nutrient IDs (checked against a live response on 2026-11-27).
+    // USDA nutrient IDs (checked against live responses on 2026-11-27).
     static final int ENERGY_KCAL = 1008;
     /** Foundation foods have no 1008; they report energy as Atwater general / specific factors. */
     static final int ENERGY_ATWATER_GENERAL = 2047;
@@ -51,7 +52,6 @@ public class UsdaClient {
                 "dataType", props.dataTypes(),
                 "pageSize", props.pageSize());
         long start = System.nanoTime();
-
         JsonNode response;
         try {
             response = restClient.post()
@@ -61,15 +61,7 @@ public class UsdaClient {
                     .retrieve()
                     .body(JsonNode.class);
         } catch (RestClientResponseException e) {
-            int status = e.getStatusCode().value();
-            log.warn("USDA error http={} query='{}'", status, query);
-            if (status == 429) {
-                throw new ExternalApiException("USDA FoodData Central rate limit reached. Please try again in an hour.");
-            }
-            if (status == 401 || status == 403) {
-                throw new ExternalApiException("USDA FoodData Central rejected the API key.");
-            }
-            throw new ExternalApiException("USDA FoodData Central error (HTTP " + status + ").");
+            throw translateError(e.getStatusCode().value(), "search '" + query + "'");
         } catch (RestClientException e) {
             // Timeout, no internet, or an answer that isn't JSON.
             throw new ExternalApiException("USDA FoodData Central could not be reached.", e);
@@ -81,36 +73,83 @@ public class UsdaClient {
         return foods;
     }
 
-    /** Package-private and static so a unit test can feed it a saved real response. */
+    /**
+     * One food by its USDA ID, e.g. the one the AI picked during the meal scan.
+     * Empty if USDA doesn't know the ID (404).
+     */
+    public Optional<UsdaFood> getFood(long fdcId) {
+        JsonNode response;
+        try {
+            response = restClient.get()
+                    .uri("/food/{fdcId}", fdcId)
+                    .retrieve()
+                    .body(JsonNode.class);
+        } catch (RestClientResponseException e) {
+            if (e.getStatusCode().value() == 404) {
+                return Optional.empty();
+            }
+            throw translateError(e.getStatusCode().value(), "food " + fdcId);
+        } catch (RestClientException e) {
+            throw new ExternalApiException("USDA FoodData Central could not be reached.", e);
+        }
+        return response == null ? Optional.empty() : Optional.of(toFood(response));
+    }
+
+    private static ExternalApiException translateError(int status, String what) {
+        log.warn("USDA error http={} for {}", status, what);
+        if (status == 429) {
+            return new ExternalApiException("USDA FoodData Central rate limit reached. Please try again in an hour.");
+        }
+        if (status == 401 || status == 403) {
+            return new ExternalApiException("USDA FoodData Central rejected the API key.");
+        }
+        return new ExternalApiException("USDA FoodData Central error (HTTP " + status + ").");
+    }
+
+    /** Search response -> foods. Package-private and static for tests with saved real responses. */
     static List<UsdaFood> parseSearch(JsonNode response) {
         List<UsdaFood> foods = new ArrayList<>();
         if (response == null) {
             return foods;
         }
         for (JsonNode food : response.path("foods")) {
-            JsonNode nutrients = food.path("foodNutrients");
-            Double kcal = firstPresent(
-                    nutrient(nutrients, ENERGY_KCAL),
-                    nutrient(nutrients, ENERGY_ATWATER_GENERAL),
-                    nutrient(nutrients, ENERGY_ATWATER_SPECIFIC));
-            foods.add(new UsdaFood(
-                    food.path("fdcId").asLong(),
-                    food.path("description").asString(""),
-                    food.path("dataType").asString(""),
-                    kcal,
-                    nutrient(nutrients, PROTEIN),
-                    nutrient(nutrients, CARBS),
-                    nutrient(nutrients, FAT),
-                    nutrient(nutrients, SUGARS)));
+            foods.add(toFood(food));
         }
         return foods;
     }
 
-    /** Value of one nutrient (per 100 g), or null if this food doesn't list it. */
+    /** One food object, from a search result or from /food/{fdcId} (their nutrient lists differ). */
+    static UsdaFood toFood(JsonNode food) {
+        JsonNode nutrients = food.path("foodNutrients");
+        Double kcal = firstPresent(
+                nutrient(nutrients, ENERGY_KCAL),
+                nutrient(nutrients, ENERGY_ATWATER_GENERAL),
+                nutrient(nutrients, ENERGY_ATWATER_SPECIFIC));
+        return new UsdaFood(
+                food.path("fdcId").asLong(),
+                food.path("description").asString(""),
+                food.path("dataType").asString(""),
+                kcal,
+                nutrient(nutrients, PROTEIN),
+                nutrient(nutrients, CARBS),
+                nutrient(nutrients, FAT),
+                nutrient(nutrients, SUGARS));
+    }
+
+    /**
+     * Value of one nutrient (per 100 g), or null if this food doesn't list it.
+     * Search results say {"nutrientId": 1008, "value": 129};
+     * /food/{fdcId} says {"nutrient": {"id": 1008}, "amount": 129}. We accept both.
+     */
     private static Double nutrient(JsonNode nutrients, int nutrientId) {
         for (JsonNode n : nutrients) {
-            if (n.path("nutrientId").asInt() == nutrientId && n.path("value").isNumber()) {
+            boolean searchShape = n.path("nutrientId").asInt() == nutrientId && n.path("value").isNumber();
+            if (searchShape) {
                 return n.path("value").asDouble();
+            }
+            boolean detailShape = n.path("nutrient").path("id").asInt() == nutrientId && n.path("amount").isNumber();
+            if (detailShape) {
+                return n.path("amount").asDouble();
             }
         }
         return null;

@@ -4,7 +4,8 @@
 > Repo: https://github.com/BekoBBV/NutriTrackerApp · local folder `C:\Users\User\Desktop\NutriScanApp`
 
 ## Current status
-**Phase 1 — Backend skeleton + Cloudflare + label photo: ✅ DONE** (2026-11-27), verified by Berk himself (server started from his own terminal, label scan returned values + model ID). Next: Phase 2, waiting for Berk's "next phase".
+**Phase 2 — Meal photo + USDA + text LLM: ✅ DONE** (2026-11-27), live-verified by Claude; Berk's own Postman check pending. Next: Phase 3, waiting for Berk's "next phase".
+(Phase 1 was verified by Berk himself.)
 
 **Start the backend (Berk's terminal):** `cd backend` → `$env:JAVA_HOME = "C:\Users\User\.jdks\openjdk-21.0.2"` → `.\mvnw spring-boot:run` → wait for "Started NutriscanApplication" → Ctrl+C stops it. Postman was not installed on 2026-11-27 (`curl.exe -F "image=@..."` works too).
 Phase 2 test photo: Berk's plate image (chicken, rice, zucchini, creamed spinach) is a web/stock photo → fine for dev tests, but use **his own plate photo** for screenshots, recording and the defense.
@@ -15,13 +16,42 @@ Phase 2 test photo: Berk's plate image (chicken, rice, zucchini, creamed spinach
 |---|---|---|
 | 0 Test run | ½ day | ✅ done 2026-11-27 |
 | 1 Backend + label photo | 1–2 days | ✅ done 2026-11-27 |
-| 2 Meal photo + USDA + text LLM | 1–2 days | — |
+| 2 Meal photo + USDA + text LLM | 1–2 days | ✅ done 2026-11-27 |
 | 3 Food log backend | 1–2 days | — |
 | 4 Deploy backend | 1 day | — |
 | 5 Expo app core (**submittable line**) | 3–4 days | — |
 | 6 Voice | 1 day | — |
 | 7 Barcode, water, goal | 2 days | — |
 | 8 Polish + submission | 1–2 days | — |
+
+## Phase 2 — what exists now
+**Flow:** `POST /api/scan/meal` (photo) → Gemma: foods + estimated grams → Mistral: USDA search terms → USDA search (top 5, kcal only) → Mistral picks one entry per food → response: items with `usdaFdcId`/`usdaDescription`/`matchedBy`, `models: {vision, text}`, warnings. **No calories in the scan.**
+Then `POST /api/nutrition/calculate` `{items: [{name, grams, usdaFdcId?}]}` → `GET /food/{fdcId}` if an ID is sent (the app sends it while the scanned name is unchanged), else name search + fallback rule → scaled per item + totals, `source: "USDA FoodData Central"`. **No AI in calculate** (recalculating is free).
+
+| Package | New files |
+|---|---|
+| `config` | `UsdaProperties` (`nutriscan.usda.*`), USDA `RestClient` (key in **`X-Api-Key` header**, never in URLs/logs) |
+| `ai` | `TextParser` (`toUsdaSearchTerms`, `pickBestOptions`) |
+| `ai.cloudflare` | `CloudflareTextParser` (Mistral Small 3.1, `guided_json`) |
+| `nutrition` | `UsdaClient` (search + food by ID), `UsdaFood`, `UsdaMatcher` (fallback rule), `NutritionService`, `NutritionController`, `CalculateRequest`, `CalculationDto`, `NutritionItemDto`, `NutritionMath.scale` |
+| `scan` | `MealScanService`, `MealScanDto`, `MealReading(Parser)`, `VisionJsonReader` (shared retry policy), `ModelJson` (shared defensive JSON helpers) |
+| `common` | readable 400s for `@Valid` body errors and broken JSON |
+
+Tests: **68**, no DB, no network. Real fixtures: USDA search (FNDDS + Foundation), USDA food-by-ID, Mistral `guided_json` answer.
+
+**Live results (2026-11-27, `samples/meal-chicken-rice-zucchini.webp`, 2 runs):** all 4 foods matched by the AI: "Rice, white, cooked, no added fat", "Chicken breast, grilled without sauce, skin not eaten" / "Chicken, broilers or fryers, breast, meat only, cooked, fried", "Squash, summer, zucchini, … cooked", "Spinach, creamed". Plate total ≈ 520–630 kcal. Scan ≈ 7 s, ≈ 35 neurons (Gemma 6 + Mistral 12 + 17) → ~280 meal scans/day. Calculate ≈ 1.5 s, 0 neurons.
+
+**Postman check for Berk:**
+1. `POST http://localhost:8080/api/scan/meal`, Body → form-data, key `image` (File) → `samples\meal-chicken-rice-zucchini.webp`.
+2. `POST http://localhost:8080/api/nutrition/calculate`, Body → raw → JSON, e.g. `{"items":[{"name":"rice white cooked","grams":250,"usdaFdcId":2708408},{"name":"spinach creamed","grams":80}]}`.
+
+**Phase 2 decisions**
+- **Berk:** USDA datasets = Survey (FNDDS) + Foundation + SR Legacy (FNDDS has prepared dishes like "Spinach, creamed"); response shows both model IDs; edited names go to USDA without AI.
+- **Berk (after the live test proved Claude's first recommendation wrong):** the text model **picks among real USDA entries during the scan**. The simple word rule (Claude's first recommendation) chose "Rice, white, cooked, glutinous" and "Chicken, ground, crumbles" for the sample plate; on 10 common foods no word rule was reliable ("potatoes fried" → potato tots). The rule stays as the fallback (edited names, text model down).
+- **Claude:** every step after the vision call has a fallback (text model down → names as terms / rule; USDA down → items without match + warning), so a paid vision result is never thrown away. `AiQuotaExceededException` is never swallowed.
+- **Claude:** the pick answer is a plain number list `{"picks":[3,-1,0]}`. With a list of `{item, choice}` objects, Mistral's guided decoding wrote spaces until `max_tokens` (live, 2026-11-27). Out-of-range numbers → -1 ("no match"), so the AI can't invent an entry. Text-model `finish_reason=length` → clear "cut off" error.
+- **Claude:** search-term vocabulary fixed (raw/cooked/boiled/grilled/fried/…; vegetables → "cooked"), because USDA has no "roasted zucchini" (search returns zucchini bread).
+- Not done (possible later): parallel USDA searches (scan would be ~2 s faster).
 
 ## Phase 1 — what exists now
 **Run it:** `cd backend` → `$env:JAVA_HOME = "C:\Users\User\.jdks\openjdk-21.0.2"` → `.\mvnw spring-boot:run` (needs Postgres running). Tests: `.\mvnw test` (34 tests, no DB, no network). `GET /api/health` → `{status:"ok"}` (no DB, no AI; the mobile test screen uses it).
@@ -129,9 +159,9 @@ iPhone (Expo Go, SDK 58) showed "hello from NutriScan backend" from the PC at `h
 - Git warns "LF will be replaced by CRLF" on Windows: harmless. Could add a `.gitattributes` later.
 - `mobile/.claude/settings.json` and `mobile/AGENTS.md` were created by the Expo template (not by Berk or Claude). Not committed until Berk decides.
 
-## Next — Phase 2 (do not start until Berk says "next phase")
-1. Explain the Phase 2 plan first and get Berk's OK.
-2. Check current USDA FoodData Central docs (search endpoint, nutrient IDs for kcal/protein/carbs/fat, Foundation/SR Legacy data types). Key is in `.env` as `USDA_API_KEY`.
-3. `UsdaClient`, `NutritionMath.scale(...)`, `POST /api/nutrition/calculate`.
-4. `POST /api/scan/meal`: vision → `[{name, estimatedGrams}]` (reuse `VisionProvider`, parser pattern, one retry); then `TextParser` → `CloudflareTextParser` (Mistral Small 3.1, `guided_json`) to normalize names for USDA. Check the Mistral request format with a curl test first (as in Phase 0).
-5. Need a real plate photo (rice + chicken + salad) in `samples/`.
+## Next — Phase 3 (do not start until Berk says "next phase")
+1. Explain the Phase 3 plan first and get Berk's OK.
+2. Check the current Flyway setup for Spring Boot 4 (starter name + separate `flyway-database-postgresql` module). Show Berk the `V1__` SQL before running it.
+3. `food_entry` + `user_profile` tables, `FoodEntry` entity/repository, `FoodLogService`; `POST /api/log` (server calculates totals from per-100 values + amount), `GET /api/log?date=`, `GET /api/log/week`, `DELETE /api/log/{id}`, `GET/PUT /api/profile`.
+4. Verified-% = kcal from LABEL/BARCODE/USDA-matched foods vs. AI-estimated grams (decide exactly what counts with Berk).
+5. Unit tests stay DB-free; repository test only if really needed (separate `nutriscan_test` DB).

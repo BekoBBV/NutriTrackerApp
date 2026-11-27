@@ -47,6 +47,20 @@ class UsdaClientTest {
     }
 
     @Test
+    void readsTheDifferentNutrientShapeOfFoodById() throws Exception {
+        // /food/{fdcId} uses {"nutrient": {"id": 1008}, "amount": 129} instead of nutrientId/value.
+        UsdaFood rice = UsdaClient.toFood(fixture("food-2708408-rice-white-cooked.json"));
+
+        assertThat(rice.fdcId()).isEqualTo(2708408L);
+        assertThat(rice.description()).isEqualTo("Rice, white, cooked, no added fat");
+        assertThat(rice.kcal()).isEqualTo(129.0);
+        assertThat(rice.proteinG()).isEqualTo(2.67);
+        assertThat(rice.fatG()).isEqualTo(0.28);
+        assertThat(rice.carbsG()).isEqualTo(28.0);
+        assertThat(rice.sugarG()).isEqualTo(0.05);
+    }
+
+    @Test
     void emptyOrMissingResponseGivesNoFoods() {
         assertThat(UsdaClient.parseSearch(null)).isEmpty();
         assertThat(UsdaClient.parseSearch(jsonMapper.readTree("{\"foods\": []}"))).isEmpty();

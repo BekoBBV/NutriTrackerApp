@@ -8,6 +8,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import com.bekob.nutriscan.ai.TextParser;
 import com.bekob.nutriscan.common.ExternalApiException;
 
 import tools.jackson.databind.JsonNode;
@@ -55,6 +56,36 @@ class CloudflareTextParserTest {
                         "white rice",        // blank term -> original name
                         "spinach creamed",   // found by its input, although it came first
                         "roasted zucchini"); // missing -> original name
+    }
+
+    @Test
+    void picksAreCheckedAgainstTheOptionsTheModelWasGiven() {
+        List<TextParser.PickQuestion> questions = List.of(
+                new TextParser.PickQuestion("white rice", List.of("glutinous", "no added fat")),
+                new TextParser.PickQuestion("chicken breast", List.of("ground chicken")),
+                new TextParser.PickQuestion("spinach", List.of("Spinach, creamed")),
+                new TextParser.PickQuestion("zucchini", List.of("Squash, zucchini")),
+                new TextParser.PickQuestion("bread", List.of("Bread, white")));
+        // The real answer format seen live: one number per item, in order. Only 4 for 5 items.
+        JsonNode answer = jsonMapper.readTree("{\"picks\": [1, -1, 0, 7]}");
+
+        assertThat(CloudflareTextParser.picksFor(questions, answer)).containsExactly(
+                1,
+                -1,   // "none fits"
+                0,
+                -1,   // index 7 doesn't exist: "no pick", never a made-up entry
+                -1);  // missing answer
+    }
+
+    @Test
+    void cutOffAnswerIsReportedAsSuch() {
+        // Seen live: guided decoding wrote spaces until max_tokens.
+        JsonNode result = jsonMapper.readTree("""
+                {"response": "{\\n  \\"picks\\": [      ", "choices": [{"finish_reason": "length"}]}""");
+
+        assertThatThrownBy(() -> CloudflareTextParser.answerJson(result, jsonMapper))
+                .isInstanceOf(ExternalApiException.class)
+                .hasMessageContaining("cut off");
     }
 
     @Test
