@@ -14,6 +14,7 @@ import java.util.TreeMap;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.bekob.nutriscan.common.BadInputException;
 import com.bekob.nutriscan.common.NotFoundException;
 import com.bekob.nutriscan.nutrition.NutritionMath;
 import com.bekob.nutriscan.nutrition.Per100;
@@ -61,9 +62,16 @@ public class FoodLogService {
         return FoodEntryDto.from(repository.save(entry));
     }
 
+    /** Dates outside this range are typos or attacks; they would also overflow the date math. */
+    static final LocalDate EARLIEST = LocalDate.of(2000, 1, 1);
+    static final LocalDate LATEST = LocalDate.of(2100, 12, 31);
+
     /** One day (in the user's time zone), grouped by meal, with totals and the verified share. */
     @Transactional(readOnly = true)
     public DayLogDto day(LocalDate date) {
+        if (date.isBefore(EARLIEST) || date.isAfter(LATEST)) {
+            throw new BadInputException("Date must be between " + EARLIEST + " and " + LATEST + ".");
+        }
         ZoneId zone = clock.getZone();
         List<FoodEntry> entries = repository.findByLoggedAtGreaterThanEqualAndLoggedAtLessThanOrderByLoggedAtAsc(
                 startOf(date, zone), startOf(date.plusDays(1), zone));
@@ -85,7 +93,11 @@ public class FoodLogService {
                 verifiedPercent(entries, totals.kcal()), meals);
     }
 
-    /** Today (user's time zone). */
+    /**
+     * Today (user's time zone). Needs its own @Transactional: calling day() from inside this
+     * class skips Spring's proxy, so day()'s annotation would not apply (code review finding).
+     */
+    @Transactional(readOnly = true)
     public DayLogDto today() {
         return day(LocalDate.now(clock));
     }

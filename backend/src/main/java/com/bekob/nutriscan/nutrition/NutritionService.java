@@ -61,11 +61,12 @@ public class NutritionService {
     }
 
     /**
-     * The USDA food for one item: the exact one picked during the meal scan if its ID was sent,
-     * otherwise a name search with the fallback rule (no AI here, so recalculating is free).
+     * The USDA food for one item: the exact one picked during the meal scan if its ID was sent AND
+     * the name is still the one it was picked for; otherwise a name search with the fallback rule
+     * (no AI here, so recalculating is free).
      */
     private Optional<UsdaFood> findFood(CalculateRequest.Item item, String name, List<String> warnings) {
-        if (item.usdaFdcId() != null) {
+        if (item.pickStillValid()) {
             Optional<UsdaFood> picked = usdaClient.getFood(item.usdaFdcId()).filter(f -> f.kcal() != null);
             if (picked.isPresent()) {
                 return picked;

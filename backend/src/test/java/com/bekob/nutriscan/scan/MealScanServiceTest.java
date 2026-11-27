@@ -124,6 +124,17 @@ class MealScanServiceTest {
     }
 
     @Test
+    void shortOrOutOfRangePickListMeansNoMatchNotACrash() {
+        // Code review finding: a TextParser returning fewer picks than questions crashed the scan.
+        text.picks = List.of(9); // one pick for three foods, and out of range too
+        var vision = new LabelScanServiceTest.FakeVision().answer(PLATE, "stop");
+
+        MealScanDto dto = service(vision).scanMeal(IMAGE, "image/jpeg");
+
+        assertThat(dto.items()).hasSize(3).allMatch(i -> i.usdaFdcId() == null);
+    }
+
+    @Test
     void failedPickFallsBackToTheRule() {
         text.failPicks = new ExternalApiException("busy");
         var vision = new LabelScanServiceTest.FakeVision().answer(PLATE, "stop");

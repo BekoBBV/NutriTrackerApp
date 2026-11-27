@@ -19,7 +19,10 @@ public record WeekDto(
         Double averageProteinG,
         int loggedDays) {
 
-    /** @param overGoal kcal above the daily goal (shown orange in the app) */
+    /**
+     * @param overGoal kcal above the CURRENT daily goal (shown orange in the app). Known limitation:
+     *                 the goal isn't stored per day, so changing it re-colours past days.
+     */
     public record Day(LocalDate date, double kcal, double proteinG, int entries, boolean overGoal) {
     }
 }

@@ -4,7 +4,7 @@
 > Repo: https://github.com/BekoBBV/NutriTrackerApp · local folder `C:\Users\User\Desktop\NutriScanApp`
 
 ## Current status
-**Phase 3 — Food log backend: ✅ DONE** (2026-11-27), live-verified by Claude against Berk's local Postgres; Berk's own Postman check pending. Next: Phase 4, waiting for Berk's "next phase".
+**Phase 4 — Deploy: IN PROGRESS** (code done; waiting for Berk to create Neon + Render). Phase 3 done 2026-11-27.
 (Phase 2 was verified by Berk with Postman.)
 (Phase 1 was verified by Berk himself.)
 
@@ -19,7 +19,7 @@ Phase 2 test photo: Berk's plate image (chicken, rice, zucchini, creamed spinach
 | 1 Backend + label photo | 1–2 days | ✅ done 2026-11-27 |
 | 2 Meal photo + USDA + text LLM | 1–2 days | ✅ done 2026-11-27 |
 | 3 Food log backend | 1–2 days | ✅ done 2026-11-27 |
-| 4 Deploy backend | 1 day | — |
+| 4 Deploy backend | 1 day | in progress |
 | 5 Expo app core (**submittable line**) | 3–4 days | — |
 | 6 Voice | 1 day | — |
 | 7 Barcode, water, goal | 2 days | — |
@@ -182,11 +182,22 @@ iPhone (Expo Go, SDK 58) showed "hello from NutriScan backend" from the PC at `h
 - Git warns "LF will be replaced by CRLF" on Windows: harmless. Could add a `.gitattributes` later.
 - `mobile/.claude/settings.json` and `mobile/AGENTS.md` were created by the Expo template (not by Berk or Claude). Not committed until Berk decides.
 
-## Next — Phase 4 (do not start until Berk says "next phase")
-1. Explain the Phase 4 plan first and get Berk's OK.
-2. Compare 2–3 hosts with a free/student tier (Render, Railway, Fly.io, ...): CURRENT pricing, sleep after inactivity, free Postgres expiry. Recommend one, Berk chooses.
-3. Managed Postgres; Flyway runs V1 there (check the host's Postgres version; Flyway is verified up to 18).
-4. Package the backend (Dockerfile or buildpack). Secrets in the host's env settings: CF_ACCOUNT_ID, CF_API_TOKEN, USDA_API_KEY, DB_URL, DB_USER, DB_PASSWORD, APP_KEY.
-5. X-App-Key filter: every /api/** request without the right key -> 401 (decide whether /api/health stays open for the host's health check).
-6. Measure the cold-start time (GET /api/health) and write it here; the mobile fetch timeout must cope.
-7. Set EXPO_PUBLIC_API_URL as an EAS environment variable (finding from Phase 0).
+## Phase 4 — IN PROGRESS (waiting for Berk's Render + Neon setup)
+**Berk approved:** Render Free (web, Frankfurt, Docker) + Neon Free (Postgres, Frankfurt, permanent); `/api/health` open without key; measure the cold start first, decide about a keep-awake pinger afterwards; APP_KEY = random 32 chars (generated into `.env`).
+
+**Done (pushed):**
+- `backend/Dockerfile` (multi-stage: JDK build -> JRE run, non-root, `-XX:MaxRAMPercentage=70 -XX:+UseSerialGC -XX:TieredStopAtLevel=1`), `backend/.dockerignore`. Docker isn't installed on Berk's PC, so the image is first built on Render; the jar was checked locally with Render-like settings: 293 MB RAM, starts in ~3 s on the PC.
+- `config/AppKeyFilter` + `SecurityConfig` (registered for `/api/*`, not a @Component so WebMvcTests stay clean) + `AppKeyProperties` (key >= 16 chars or startup fails). Constant-time compare.
+- `server.port=${PORT:8080}`; Hikari: max 3, min idle 0, idle-timeout 60 s, max-lifetime 4 min (Neon pauses after 5 min without queries).
+- Per-client timeouts (`HttpClientConfig`): Cloudflare 30 s, USDA 8 s, connect 5 s. Normal meal scan ~7 s; worst case (everything hanging) ~2.5 min -> Phase 5 fetch timeout must cover it.
+- Neon: use the DIRECT connection (no `-pooler`; Flyway needs session advisory locks). `DB_URL=jdbc:postgresql://<host>/neondb?sslmode=require&channelBinding=require` (pgJDBC spells it `channelBinding`).
+
+**Second code review (2026-11-27, Phase 2–4 code), all fixed and live-checked:**
+- SECURITY: `/%61pi/log` (encoded "a") skipped the app-key filter and returned the log without a key (confirmed live). Filter now checks the decoded, routed path; only `/api/health` is open. 8 URL spellings re-tested -> 401.
+- Meal scan no longer crashes if a TextParser returns too few / out-of-range picks.
+- `/calculate`: `usdaFdcId` is used only together with `pickedFor` == name; an edited name is searched instead (app must send the scan's `searchTerm` as `pickedFor`).
+- Day dates limited to 2000–2100 (no 500 on `+999999999-12-31`); `today()` has its own `@Transactional`.
+- `StartupSmokeTest`: loads the real application.properties + config + Hikari without a DB; verified it fails on the old `60s` mistake. Tests: **98**.
+- Not changed (needs Berk): week `overGoal` compares past days with the CURRENT goal (documented). Fixing it needs a V2 migration (store the goal per entry/day) -> ask Berk.
+
+**Left:** Berk creates Neon + Render (steps were given in chat) -> Claude tests the deployed URL (label, meal, log, 401) and measures the cold start after 15+ min -> write results here -> set `EXPO_PUBLIC_API_URL` as EAS env var -> DEFENSE Phase 4 -> commit + push.

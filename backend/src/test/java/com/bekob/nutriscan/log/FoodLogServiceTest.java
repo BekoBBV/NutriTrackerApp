@@ -17,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.bekob.nutriscan.common.BadInputException;
 import com.bekob.nutriscan.common.NotFoundException;
 import com.bekob.nutriscan.nutrition.Per100;
 import com.bekob.nutriscan.profile.ProfileService;
@@ -154,6 +155,13 @@ class FoodLogServiceTest {
 
         assertThat(week.averageProteinG()).isNull();
         assertThat(week.loggedDays()).isZero();
+    }
+
+    @Test
+    void absurdDatesAreBadInputNotA500() {
+        // Code review finding: +999999999-12-31 overflowed the date math.
+        assertThatThrownBy(() -> service.day(LocalDate.MAX)).isInstanceOf(BadInputException.class);
+        assertThatThrownBy(() -> service.day(LocalDate.of(1999, 12, 31))).hasMessageContaining("2000-01-01");
     }
 
     @Test

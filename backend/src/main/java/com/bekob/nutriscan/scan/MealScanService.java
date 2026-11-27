@@ -155,9 +155,11 @@ public class MealScanService {
                 List<Integer> picks = textParser.pickBestOptions(questions).picks();
                 for (int q = 0; q < asked.size(); q++) {
                     int item = asked.get(q);
-                    int pick = picks.get(q);
+                    // Don't trust the TextParser to return exactly one valid pick per question
+                    // (a different implementation might not): missing or out of range = no pick.
+                    int pick = q < picks.size() && picks.get(q) != null ? picks.get(q) : -1;
                     // -1 = the model found no option that is the same food: leave it unmatched.
-                    if (pick >= 0) {
+                    if (pick >= 0 && pick < candidates.get(item).size()) {
                         matches.set(item, new Match(candidates.get(item).get(pick), MATCHED_BY_AI));
                     }
                 }

@@ -20,12 +20,21 @@ public record CalculateRequest(
     /**
      * @param name      USDA search term, e.g. "rice white cooked" (from the meal scan or typed by the user)
      * @param grams     amount eaten
-     * @param usdaFdcId optional: the USDA food chosen during the meal scan. The app sends it while the
-     *                  user keeps the scanned name and leaves it out after an edit, so the name is searched.
+     * @param usdaFdcId optional: the USDA food chosen during the meal scan
+     * @param pickedFor the search term that {@code usdaFdcId} was chosen for (the scan's searchTerm).
+     *                  The ID is used only while {@code name} still equals it. If the user edited the
+     *                  name, the server searches the new name instead, so an edit is never ignored
+     *                  (code review: "brown rice" must not silently count white rice).
      */
     public record Item(
             @NotBlank @Size(max = 100) String name,
             @NotNull @Positive @DecimalMax("5000") Double grams,
-            @Positive Long usdaFdcId) {
+            @Positive Long usdaFdcId,
+            @Size(max = 100) String pickedFor) {
+
+        /** True if the scan's USDA pick still belongs to this name. */
+        public boolean pickStillValid() {
+            return usdaFdcId != null && pickedFor != null && pickedFor.strip().equalsIgnoreCase(name.strip());
+        }
     }
 }

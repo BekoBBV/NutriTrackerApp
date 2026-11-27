@@ -23,8 +23,9 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>This is NOT real authentication: the key ships inside the app, so a determined person could
  * extract it. It stops random internet traffic from using up the AI quota and the database.
  *
- * <p>{@code /api/health} stays open: Render's health check and the app's "wake up" call use it,
- * and it reveals nothing ("ok" + server time).
+ * <p>Which requests it sees is decided by the servlet container ({@code SecurityConfig} maps it
+ * to {@code /api/*}). The only exception, {@code /api/health}, stays open: Render's health check and
+ * the app's "wake up" call use it, and it reveals nothing ("ok" + server time).
  */
 public class AppKeyFilter extends OncePerRequestFilter {
 
@@ -39,10 +40,20 @@ public class AppKeyFilter extends OncePerRequestFilter {
         this.jsonMapper = jsonMapper;
     }
 
+    /**
+     * Uses the DECODED, normalized path the container routes on (servlet path + path info),
+     * never the raw request URI. Code review found that checking the raw URI let
+     * "/%61pi/log" (= "/api/log" with an encoded "a") skip the filter while Spring still
+     * routed it to the controller.
+     */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getRequestURI().substring(request.getContextPath().length());
-        return !path.startsWith("/api/") || path.equals(OPEN_PATH);
+        return OPEN_PATH.equals(routedPath(request));
+    }
+
+    static String routedPath(HttpServletRequest request) {
+        String pathInfo = request.getPathInfo();
+        return request.getServletPath() + (pathInfo == null ? "" : pathInfo);
     }
 
     @Override

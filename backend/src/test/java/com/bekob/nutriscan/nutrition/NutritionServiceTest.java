@@ -29,8 +29,8 @@ class NutritionServiceTest {
         when(usda.search("chicken breast grilled")).thenReturn(List.of(CHICKEN));
 
         CalculationDto result = service.calculate(List.of(
-                new CalculateRequest.Item("rice white cooked", 200.0, null),
-                new CalculateRequest.Item("chicken breast grilled", 150.0, null)));
+                new CalculateRequest.Item("rice white cooked", 200.0, null, null),
+                new CalculateRequest.Item("chicken breast grilled", 150.0, null, null)));
 
         NutritionItemDto rice = result.items().get(0);
         assertThat(rice.found()).isTrue();
@@ -50,7 +50,7 @@ class NutritionServiceTest {
     void usesTheExactFoodPickedDuringTheScanWithoutSearching() {
         when(usda.getFood(2708408L)).thenReturn(Optional.of(RICE));
 
-        CalculationDto result = service.calculate(List.of(new CalculateRequest.Item("rice white cooked", 100.0, 2708408L)));
+        CalculationDto result = service.calculate(List.of(new CalculateRequest.Item("rice white cooked", 100.0, 2708408L, "rice white cooked")));
 
         assertThat(result.items().getFirst().usdaFdcId()).isEqualTo(2708408L);
         assertThat(result.items().getFirst().kcal()).isEqualTo(129.0);
@@ -58,11 +58,34 @@ class NutritionServiceTest {
     }
 
     @Test
+    void editedNameIsSearchedInsteadOfUsingTheOldPick() {
+        // Code review finding: the user changed "rice white cooked" to "rice brown cooked" but the
+        // app still sent the white-rice ID. The new name must win.
+        UsdaFood brown = new UsdaFood(2708411, "Rice, brown, cooked, no added fat", "Survey (FNDDS)", 122.0, 2.7, 25.6, 1.0, null);
+        when(usda.search("rice brown cooked")).thenReturn(List.of(brown));
+
+        CalculationDto result = service.calculate(List.of(
+                new CalculateRequest.Item("rice brown cooked", 100.0, 2708408L, "rice white cooked")));
+
+        assertThat(result.items().getFirst().usdaDescription()).isEqualTo("Rice, brown, cooked, no added fat");
+        verify(usda, never()).getFood(2708408L);
+    }
+
+    @Test
+    void anIdWithoutPickedForIsNotTrusted() {
+        when(usda.search("rice white cooked")).thenReturn(List.of(RICE));
+
+        service.calculate(List.of(new CalculateRequest.Item("rice white cooked", 100.0, 2708408L, null)));
+
+        verify(usda, never()).getFood(2708408L);
+    }
+
+    @Test
     void unknownPickedIdFallsBackToANameSearchWithAWarning() {
         when(usda.getFood(999L)).thenReturn(Optional.empty());
         when(usda.search("rice white cooked")).thenReturn(List.of(RICE));
 
-        CalculationDto result = service.calculate(List.of(new CalculateRequest.Item("rice white cooked", 100.0, 999L)));
+        CalculationDto result = service.calculate(List.of(new CalculateRequest.Item("rice white cooked", 100.0, 999L, "rice white cooked")));
 
         assertThat(result.items().getFirst().usdaFdcId()).isEqualTo(2708408L);
         assertThat(result.warnings()).singleElement().asString().contains("999");
@@ -75,8 +98,8 @@ class NutritionServiceTest {
         when(usda.search("unicorn steak")).thenReturn(List.of());
 
         CalculationDto result = service.calculate(List.of(
-                new CalculateRequest.Item("unicorn steak", 100.0, null),
-                new CalculateRequest.Item("rice white cooked", 100.0, null)));
+                new CalculateRequest.Item("unicorn steak", 100.0, null, null),
+                new CalculateRequest.Item("rice white cooked", 100.0, null, null)));
 
         assertThat(result.items().get(0).found()).isFalse();
         assertThat(result.items().get(0).kcal()).isNull();
