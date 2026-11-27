@@ -4,19 +4,21 @@
 > Repo: https://github.com/BekoBBV/NutriTrackerApp · local folder `C:\Users\User\Desktop\NutriScanApp`
 
 ## Current status
-**Phase 0 — Test run: IN PROGRESS** (started 2026-11-27)
+**Phase 0 — Test run: ✅ DONE** (2026-11-27). Next: Phase 1, waiting for Berk's "next phase".
 
-| Phase | Target date | Status |
+**No target deadline** (Berk, 2026-11-27), so phases have no target dates. The effort column is a rough guide only. If a deadline appears, turn it into dates here.
+
+| Phase | Rough effort | Status |
 |---|---|---|
-| 0 Test run | TBD (deadline not given yet) | in progress |
-| 1 Backend + label photo | TBD | — |
-| 2 Meal photo + USDA + text LLM | TBD | — |
-| 3 Food log backend | TBD | — |
-| 4 Deploy backend | TBD | — |
-| 5 Expo app core (**submittable line**) | TBD | — |
-| 6 Voice | TBD | — |
-| 7 Barcode, water, goal | TBD | — |
-| 8 Polish + submission | TBD | — |
+| 0 Test run | ½ day | ✅ done 2026-11-27 |
+| 1 Backend + label photo | 1–2 days | — |
+| 2 Meal photo + USDA + text LLM | 1–2 days | — |
+| 3 Food log backend | 1–2 days | — |
+| 4 Deploy backend | 1 day | — |
+| 5 Expo app core (**submittable line**) | 3–4 days | — |
+| 6 Voice | 1 day | — |
+| 7 Barcode, water, goal | 2 days | — |
+| 8 Polish + submission | 1–2 days | — |
 
 ## Phase 0 checklist
 - [x] Accounts: Cloudflare (token verified active, test model call OK), USDA key, Expo account, GitHub repo, JDK 21
@@ -29,8 +31,8 @@
 - [ ] ~~Whisper curl test~~ — **skipped by Berk's decision**, moved to the start of Phase 6 (see Decisions)
 - [x] iPhone shows "hello" from the PC over Wi-Fi
 - [x] EAS Update test (Plan A: phone only) — **works**, see below
-- [ ] Deadline → target dates
-- [ ] Commit + push
+- [x] Deadline → no target deadline (Berk's decision), effort estimates instead
+- [x] Commit + push
 
 ## Models (Cloudflare Workers AI)
 | Role | Model ID | Why |
@@ -84,5 +86,9 @@ iPhone (Expo Go, SDK 58) showed "hello from NutriScan backend" from the PC at `h
 - Phase 1 idea: a "label looks inconsistent" warning when printed kcal differs a lot from 4·carbs + 4·protein + 9·fat (the banana juice is a real example). The app still stores the **printed** value; it only warns.
 - `mobile/.claude/settings.json` and `mobile/AGENTS.md` were created by the Expo template (not by Berk or Claude). Not committed until Berk decides.
 
-## Next
-Finish the open Phase 0 items above, then stop and wait for "next phase".
+## Next — Phase 1 (do not start until Berk says "next phase")
+1. Explain the Phase 1 plan first and get Berk's OK.
+2. Delete `HelloController.java`; add Data JPA, PostgreSQL driver, Validation to `backend/pom.xml`.
+3. pgAdmin walkthrough: `nutriscan` database + `nutriscan` user (password into `.env` → `DB_PASSWORD`).
+4. `CloudflareClient` + `CloudflareVisionProvider` using the request format proven in Phase 0 (`image_url` data URI, `chat_template_kwargs.enable_thinking=false`, check `finish_reason`).
+5. `POST /api/scan/label` → `LabelScanDto` (+ ask explicitly for the serving size), kJ→kcal in Java, unit tests.
