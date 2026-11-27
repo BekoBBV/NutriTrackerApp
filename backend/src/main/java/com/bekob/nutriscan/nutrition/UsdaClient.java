@@ -14,6 +14,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 import com.bekob.nutriscan.common.ExternalApiException;
+import com.bekob.nutriscan.common.LogSafe;
 import com.bekob.nutriscan.config.UsdaProperties;
 
 import tools.jackson.databind.JsonNode;
@@ -61,14 +62,14 @@ public class UsdaClient {
                     .retrieve()
                     .body(JsonNode.class);
         } catch (RestClientResponseException e) {
-            throw translateError(e.getStatusCode().value(), "search '" + query + "'");
+            throw translateError(e.getStatusCode().value(), "search '" + LogSafe.clean(query) + "'");
         } catch (RestClientException e) {
             // Timeout, no internet, or an answer that isn't JSON.
             throw new ExternalApiException("USDA FoodData Central could not be reached.", e);
         }
 
         List<UsdaFood> foods = parseSearch(response);
-        log.info("USDA search query='{}' results={} took={}ms", query, foods.size(),
+        log.info("USDA search query='{}' results={} took={}ms", LogSafe.clean(query), foods.size(),
                 (System.nanoTime() - start) / 1_000_000);
         return foods;
     }

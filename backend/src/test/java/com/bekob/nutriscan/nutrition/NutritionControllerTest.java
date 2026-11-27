@@ -57,6 +57,15 @@ class NutritionControllerTest {
     }
 
     @Test
+    void rejectsControlCharactersThatCouldForgeLogLines() throws Exception {
+        mockMvc.perform(post("/api/nutrition/calculate").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\": [{\"name\": \"rice\\n2026-11-27 ERROR fake\", \"grams\": 100}]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("must not contain control characters")));
+        verify(nutritionService, never()).calculate(any());
+    }
+
+    @Test
     void rejectsEmptyListAndBrokenJson() throws Exception {
         mockMvc.perform(post("/api/nutrition/calculate").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"items\": []}"))

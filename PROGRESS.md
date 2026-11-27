@@ -205,4 +205,12 @@ iPhone (Expo Go, SDK 58) showed "hello from NutriScan backend" from the PC at `h
 - `render.yaml` Blueprint at the repo root: Render -> New -> Blueprint creates the service (Docker, Frankfurt, free, rootDir backend, health /api/health, deploys only when backend/** changes) and asks for the 7 secrets (`sync: false`). The manual form steps from chat still work too.
 - DEFENSE.md Phase 4 written (cold-start number still to add). The 4 Phase 3 test entries were deleted from the local DB.
 
+**Security review (2026-11-27, /engineering:code-review on backend/src/main): no critical issues. Fixed the 2 medium + log injection, all live-checked:**
+- Rate limit per client IP and minute (`RateLimitFilter`): scans 10, calculations 20, writes 60, reads 120 -> 429 + Retry-After. Client IP via `server.forward-headers-strategy=native` (Render proxy). `/api/health` never limited. Live: 120 reads OK, 121st -> 429; other X-Forwarded-For client -> 200.
+- Memory: `server.tomcat.threads.max=20`, `accept-count=50`; at most 2 AI scans at once (semaphore in `CloudflareVisionProvider`, waits 10 s, then 429 SERVER_BUSY); JSON bodies max 64 KB (`BodySizeLimitFilter`: 413 if declared, stream cut if chunked). Live: 100 KB body -> 413 / chunked -> 400.
+- Log injection: `LogSafe.clean()` for outside text in logs (USDA query, Cloudflare error message, Spring error detail) + `@Pattern` rejecting control characters in names (400). Live: name with newline -> 400.
+- Filter order on /api/*: BodySizeLimit (1) -> RateLimit (2) -> AppKey (3). All limits in `nutriscan.limits.*`.
+- Found while live-checking: two constructors in CloudflareVisionProvider without `@Autowired` -> `java -jar` failed although all tests passed. Fixed; `StartupSmokeTest` now also builds the Cloudflare/USDA classes and was verified to fail on that mistake. Tests: **112**. check-deploy: all 10 pass.
+- Not changed (optional, for the README limitations): DB `sslmode=require` (channelBinding=require already blocks impersonation; verify-full possible), one DB role for Flyway + app, max-swallow-size 50 MB. Suggestion: turn on Dependabot alerts in the GitHub repo settings.
+
 **Left:** Berk creates Neon + Render (Blueprint or manual) -> `node scripts/check-deploy.mjs <URL>` -> measure the cold start after 15+ min idle (first line of the script = health time) -> write results here and in DEFENSE -> set `EXPO_PUBLIC_API_URL` as EAS env var -> commit + push.

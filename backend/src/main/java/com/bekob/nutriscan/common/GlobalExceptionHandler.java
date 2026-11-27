@@ -4,6 +4,7 @@ import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -25,6 +26,7 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
  *   bad input          -> 400
  *   not found          -> 404
  *   external API fails -> 502
+ *   too busy           -> 429
  *   AI quota used up   -> 503
  *   Spring's own errors (unknown URL, wrong method, ...) -> their own status (404, 405, 415...)
  *   anything else      -> 500 (details only in the server log)
@@ -100,6 +102,15 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.SERVICE_UNAVAILABLE, "AI_QUOTA_EXCEEDED", e.getMessage());
     }
 
+    /** Too many AI scans at the same time: 429 + a hint when to retry. */
+    @ExceptionHandler(ServerBusyException.class)
+    ResponseEntity<ErrorDto> busy(ServerBusyException e) {
+        log.warn("Server busy: {}", e.getMessage());
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, "5")
+                .body(new ErrorDto("SERVER_BUSY", e.getMessage()));
+    }
+
     /**
      * Last resort: never leak stack traces or internals to the client.
      *
@@ -113,7 +124,7 @@ public class GlobalExceptionHandler {
         if (e instanceof ErrorResponse springError) {
             HttpStatusCode status = springError.getStatusCode();
             String detail = springError.getBody().getDetail();
-            log.debug("Client error {}: {}", status.value(), detail);
+            log.debug("Client error {}: {}", status.value(), LogSafe.clean(detail));
             return ResponseEntity.status(status).body(new ErrorDto(codeFor(status),
                     detail != null ? detail : "Request failed with HTTP " + status.value() + "."));
         }

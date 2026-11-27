@@ -7,6 +7,7 @@ import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
@@ -16,6 +17,9 @@ import jakarta.validation.constraints.Size;
  */
 public record CalculateRequest(
         @NotEmpty @Size(max = 20) List<@Valid @NotNull Item> items) {
+
+    /** No newlines/tabs etc. in names: they could forge log lines (security review). */
+    public static final String NO_CONTROL_CHARS = "[^\\p{Cntrl}]*";
 
     /**
      * @param name      USDA search term, e.g. "rice white cooked" (from the meal scan or typed by the user)
@@ -27,10 +31,10 @@ public record CalculateRequest(
      *                  (code review: "brown rice" must not silently count white rice).
      */
     public record Item(
-            @NotBlank @Size(max = 100) String name,
+            @NotBlank @Size(max = 100) @Pattern(regexp = NO_CONTROL_CHARS, message = "must not contain control characters") String name,
             @NotNull @Positive @DecimalMax("5000") Double grams,
             @Positive Long usdaFdcId,
-            @Size(max = 100) String pickedFor) {
+            @Size(max = 100) @Pattern(regexp = NO_CONTROL_CHARS, message = "must not contain control characters") String pickedFor) {
 
         /** True if the scan's USDA pick still belongs to this name. */
         public boolean pickStillValid() {

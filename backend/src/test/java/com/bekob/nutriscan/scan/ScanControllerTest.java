@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -22,6 +23,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.bekob.nutriscan.common.AiQuotaExceededException;
+import com.bekob.nutriscan.common.ServerBusyException;
 
 /**
  * Web layer only (no database, no Cloudflare): the service is a Mockito mock.
@@ -131,5 +133,17 @@ class ScanControllerTest {
                         .file(new MockMultipartFile("image", "label.jpg", "image/jpeg", JPEG_BYTES)))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.error").value("AI_QUOTA_EXCEEDED"));
+    }
+
+    @Test
+    void tooManyParallelScansBecomes429WithRetryAfter() throws Exception {
+        when(mealScanService.scanMeal(any(), any()))
+                .thenThrow(new ServerBusyException("The server is busy with other scans."));
+
+        mockMvc.perform(multipart("/api/scan/meal")
+                        .file(new MockMultipartFile("image", "meal.jpg", "image/jpeg", JPEG_BYTES)))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "5"))
+                .andExpect(jsonPath("$.error").value("SERVER_BUSY"));
     }
 }

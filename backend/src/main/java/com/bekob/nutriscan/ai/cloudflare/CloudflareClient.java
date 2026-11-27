@@ -12,6 +12,7 @@ import org.springframework.web.client.RestClientResponseException;
 import com.bekob.nutriscan.common.AiQuotaExceededException;
 import com.bekob.nutriscan.common.BadInputException;
 import com.bekob.nutriscan.common.ExternalApiException;
+import com.bekob.nutriscan.common.LogSafe;
 import com.bekob.nutriscan.config.CloudflareProperties;
 
 import tools.jackson.core.JacksonException;
@@ -110,7 +111,7 @@ public class CloudflareClient {
         } catch (JacksonException ignored) {
             // Body wasn't JSON (e.g. an HTML error page): fall through with code -1.
         }
-        log.warn("Cloudflare error model={} http={} code={} message={}", model, httpStatus, code, message);
+        log.warn("Cloudflare error model={} http={} code={} message={}", model, httpStatus, code, LogSafe.clean(message));
 
         if (code == ERROR_DAILY_LIMIT) {
             return new AiQuotaExceededException(

@@ -9,10 +9,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import org.springframework.http.MediaType;
 import org.springframework.web.filter.OncePerRequestFilter;
-
-import com.bekob.nutriscan.common.ErrorDto;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -66,11 +63,7 @@ public class AppKeyFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             return;
         }
-        // Filters run before Spring MVC, so @RestControllerAdvice can't help here: write the JSON ourselves.
-        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        jsonMapper.writeValue(response.getWriter(),
-                new ErrorDto("UNAUTHORIZED", "Missing or wrong " + HEADER + " header."));
+        FilterErrors.write(response, jsonMapper, HttpServletResponse.SC_UNAUTHORIZED,
+                "UNAUTHORIZED", "Missing or wrong " + HEADER + " header.");
     }
 }

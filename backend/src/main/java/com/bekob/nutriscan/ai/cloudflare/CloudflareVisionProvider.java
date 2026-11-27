@@ -3,13 +3,18 @@ package com.bekob.nutriscan.ai.cloudflare;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.bekob.nutriscan.ai.VisionProvider;
 import com.bekob.nutriscan.ai.VisionResult;
 import com.bekob.nutriscan.common.ExternalApiException;
+import com.bekob.nutriscan.common.ServerBusyException;
 import com.bekob.nutriscan.config.CloudflareProperties;
+import com.bekob.nutriscan.config.LimitsProperties;
 
 import tools.jackson.databind.JsonNode;
 
@@ -25,17 +30,56 @@ public class CloudflareVisionProvider implements VisionProvider {
 
     /** Enough for our JSON answers (~100 tokens) with a safety margin. */
     static final int MAX_TOKENS = 800;
+    /** How long a scan waits for a free slot before answering "busy". */
+    static final long SLOT_WAIT_SECONDS = 10;
 
     private final CloudflareClient client;
     private final String model;
+    /**
+     * Each call holds the image three times in memory (bytes, base64 text, request JSON): ~20 MB
+     * for a 5 MB photo. On a 512 MB server only a few may run at once (security review).
+     * Fair = first come, first served.
+     */
+    private final Semaphore slots;
+    private final long slotWaitMillis;
 
-    public CloudflareVisionProvider(CloudflareClient client, CloudflareProperties props) {
+    /** With two constructors, Spring must be told which one to use (otherwise startup fails). */
+    @Autowired
+    public CloudflareVisionProvider(CloudflareClient client, CloudflareProperties props, LimitsProperties limits) {
+        this(client, props, limits, TimeUnit.SECONDS.toMillis(SLOT_WAIT_SECONDS));
+    }
+
+    /** For tests: a short wait, so "busy" can be tested without waiting 10 s. */
+    CloudflareVisionProvider(CloudflareClient client, CloudflareProperties props, LimitsProperties limits,
+                             long slotWaitMillis) {
         this.client = client;
         this.model = props.models().vision();
+        this.slots = new Semaphore(limits.maxConcurrentScans(), true);
+        this.slotWaitMillis = slotWaitMillis;
     }
 
     @Override
     public VisionResult analyze(byte[] image, String mimeType, String prompt) {
+        acquireSlot();
+        try {
+            return callModel(image, mimeType, prompt);
+        } finally {
+            slots.release();
+        }
+    }
+
+    private void acquireSlot() {
+        try {
+            if (!slots.tryAcquire(slotWaitMillis, TimeUnit.MILLISECONDS)) {
+                throw new ServerBusyException("The server is busy with other scans. Please try again in a moment.");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ServerBusyException("The scan was interrupted. Please try again.");
+        }
+    }
+
+    private VisionResult callModel(byte[] image, String mimeType, String prompt) {
         String dataUri = "data:" + mimeType + ";base64," + Base64.getEncoder().encodeToString(image);
 
         Map<String, Object> body = Map.of(

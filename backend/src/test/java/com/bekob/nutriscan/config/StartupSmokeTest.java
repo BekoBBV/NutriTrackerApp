@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Clock;
 import java.time.ZoneId;
+import java.util.Comparator;
+import java.util.List;
 
 import javax.sql.DataSource;
 
@@ -19,6 +21,10 @@ import org.springframework.boot.test.context.ConfigDataApplicationContextInitial
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 
+import com.bekob.nutriscan.ai.cloudflare.CloudflareClient;
+import com.bekob.nutriscan.ai.cloudflare.CloudflareTextParser;
+import com.bekob.nutriscan.ai.cloudflare.CloudflareVisionProvider;
+import com.bekob.nutriscan.nutrition.UsdaClient;
 import com.zaxxer.hikari.HikariDataSource;
 
 /**
@@ -49,7 +55,11 @@ class StartupSmokeTest {
                     ImperativeHttpClientAutoConfiguration.class,
                     RestClientAutoConfiguration.class,
                     DataSourceAutoConfiguration.class))
-            .withUserConfiguration(HttpClientConfig.class, SecurityConfig.class, TimeConfig.class);
+            .withUserConfiguration(HttpClientConfig.class, SecurityConfig.class, TimeConfig.class,
+                    // The external-API classes too: a wrong constructor here (two constructors without
+                    // @Autowired) passed every unit test and only failed at java -jar (2026-11-27).
+                    CloudflareClient.class, CloudflareVisionProvider.class, CloudflareTextParser.class,
+                    UsdaClient.class);
 
     @Test
     void configurationAndConnectionPoolStartFromTheRealProperties() {
@@ -67,7 +77,21 @@ class StartupSmokeTest {
             assertThat(context.getBean(UsdaProperties.class).dataTypes())
                     .containsExactly("Survey (FNDDS)", "Foundation", "SR Legacy");
             assertThat(context.getBean(Clock.class).getZone()).isEqualTo(ZoneId.of("Europe/Sofia"));
-            assertThat(context.getBean(FilterRegistrationBean.class).getUrlPatterns()).containsExactly("/api/*");
+            // The three protective filters, all on /api/*, in order: body size -> rate limit -> app key.
+            List<String> filtersInOrder = context.getBeansOfType(FilterRegistrationBean.class).values().stream()
+                    .sorted(Comparator.comparingInt(FilterRegistrationBean::getOrder))
+                    .map(f -> f.getFilter().getClass().getSimpleName() + " " + f.getUrlPatterns())
+                    .toList();
+            assertThat(filtersInOrder).containsExactly(
+                    "BodySizeLimitFilter [/api/*]", "RateLimitFilter [/api/*]", "AppKeyFilter [/api/*]");
+
+            assertThat(context).hasSingleBean(CloudflareVisionProvider.class).hasSingleBean(CloudflareTextParser.class)
+                    .hasSingleBean(UsdaClient.class);
+
+            LimitsProperties limits = context.getBean(LimitsProperties.class);
+            assertThat(limits.scansPerMinute()).isEqualTo(10);
+            assertThat(limits.maxConcurrentScans()).isEqualTo(2);
+            assertThat(limits.maxJsonBody().toKilobytes()).isEqualTo(64);
         });
     }
 
