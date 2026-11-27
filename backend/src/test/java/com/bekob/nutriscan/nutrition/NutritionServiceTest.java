@@ -36,6 +36,8 @@ class NutritionServiceTest {
         assertThat(rice.found()).isTrue();
         assertThat(rice.usdaDescription()).isEqualTo("Rice, white, cooked, no added fat");
         assertThat(rice.kcal()).isEqualTo(258.0);       // 129 * 2
+        assertThat(rice.per100()).as("unscaled, for POST /api/log")
+                .isEqualTo(new Per100(129.0, 2.67, 27.99, 0.28, null));
         assertThat(rice.sugarG()).as("USDA doesn't list it").isNull();
         assertThat(result.items().get(1).kcal()).isEqualTo(264.0); // 176 * 1.5
         assertThat(result.totals().kcal()).isEqualTo(522.0);

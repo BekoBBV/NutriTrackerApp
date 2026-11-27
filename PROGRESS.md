@@ -4,7 +4,8 @@
 > Repo: https://github.com/BekoBBV/NutriTrackerApp · local folder `C:\Users\User\Desktop\NutriScanApp`
 
 ## Current status
-**Phase 2 — Meal photo + USDA + text LLM: ✅ DONE** (2026-11-27), live-verified by Claude; Berk's own Postman check pending. Next: Phase 3, waiting for Berk's "next phase".
+**Phase 3 — Food log backend: ✅ DONE** (2026-11-27), live-verified by Claude against Berk's local Postgres; Berk's own Postman check pending. Next: Phase 4, waiting for Berk's "next phase".
+(Phase 2 was verified by Berk with Postman.)
 (Phase 1 was verified by Berk himself.)
 
 **Start the backend (Berk's terminal):** `cd backend` → `$env:JAVA_HOME = "C:\Users\User\.jdks\openjdk-21.0.2"` → `.\mvnw spring-boot:run` → wait for "Started NutriscanApplication" → Ctrl+C stops it. Postman was not installed on 2026-11-27 (`curl.exe -F "image=@..."` works too).
@@ -17,12 +18,34 @@ Phase 2 test photo: Berk's plate image (chicken, rice, zucchini, creamed spinach
 | 0 Test run | ½ day | ✅ done 2026-11-27 |
 | 1 Backend + label photo | 1–2 days | ✅ done 2026-11-27 |
 | 2 Meal photo + USDA + text LLM | 1–2 days | ✅ done 2026-11-27 |
-| 3 Food log backend | 1–2 days | — |
+| 3 Food log backend | 1–2 days | ✅ done 2026-11-27 |
 | 4 Deploy backend | 1 day | — |
 | 5 Expo app core (**submittable line**) | 3–4 days | — |
 | 6 Voice | 1 day | — |
 | 7 Barcode, water, goal | 2 days | — |
 | 8 Polish + submission | 1–2 days | — |
+
+## Phase 3 — what exists now
+**Database (Flyway V1, applied 2026-11-27):** `food_entry` (values stored already scaled to the amount eaten; CHECK constraints on source/meal/unit/≥0; index on `logged_at`), `user_profile` (exactly one row, id 1, goal 800–6000, default 2000), `flyway_schema_history`. Hibernate `ddl-auto=validate` passes.
+
+| Endpoint | What |
+|---|---|
+| `POST /api/log` | 201 + entry. Client sends per-100 values + amount; **server scales** (`NutritionMath.scale`). `mealType` optional → from Sofia local time (05–10:59 breakfast, 11–15:59 lunch, 16–21:59 dinner, else snack). |
+| `GET /api/log?date=YYYY-MM-DD` | day (default today, Sofia): 4 meals in order (empty included) with subtotals, totals, goal, remaining, `verifiedKcalPercent` (null if nothing logged) |
+| `GET /api/log/week` | 7 days incl. today (0-days included), `overGoal`, `averageProteinG` over logged days, `loggedDays` |
+| `DELETE /api/log/{id}` | 204 / 404 |
+| `GET`/`PUT /api/profile` | `{dailyKcalGoal}` |
+| `/api/nutrition/calculate` | items now include `per100` (for POST /api/log) |
+
+Packages: `log/` (Source with `verified()`, MealType with `forTime()`, FoodEntry, FoodEntryRepository, FoodLogService, FoodLogController, DTOs), `profile/`, `config/TimeConfig` (`Clock` in `nutriscan.time-zone=Europe/Sofia`), `common/NotFoundException`. Tests: **86** (still no DB needed: repository mocked, fixed `Clock`).
+
+**Live results (2026-11-27):** label → logged 250 ml banana juice = 44 kcal (LABEL, verified); meal scan → calculate → 4 lunch entries, server values identical to /calculate; day = 570 kcal, verified 8 % (44/570); goal PUT 2200 reflected in day + week; delete 204, unknown id 404, `?date=27.11.2026` 400 with "use YYYY-MM-DD". Test entries are left in Berk's local DB (ids 1, 3, 4, 5); delete them via `DELETE /api/log/{id}` if wanted.
+
+**Phase 3 decisions**
+- **Berk:** V1 SQL as proposed (incl. `usda_fdc_id`, nullable macros, DOUBLE PRECISION); verified = LABEL/BARCODE/MANUAL (amount is real) vs MEAL_PHOTO/VOICE (AI-estimated grams); day boundaries in Europe/Sofia; week protein average over logged days; `per100` in /calculate.
+- **Claude:** `Clock` bean instead of `LocalDate.now()` → tests check Sofia-midnight edges exactly. One query per week, grouping by local date in Java. `verifiedKcalPercent` = null (not 0) for an empty day.
+- **Found at first start by `validate`:** Spring's camelCase→snake_case only inserts `_` before an upper-case letter that is FOLLOWED by a lower-case one, so `carbsG` → `carbsg`. Fixed with explicit `@Column(name = "carbs_g")` etc. (V1 untouched, as the Flyway rule demands).
+- Flyway warns PostgreSQL 19 is newer than its verified versions (≤ 18): harmless locally; note for Phase 4.
 
 ## Phase 2 — what exists now
 **Flow:** `POST /api/scan/meal` (photo) → Gemma: foods + estimated grams → Mistral: USDA search terms → USDA search (top 5, kcal only) → Mistral picks one entry per food → response: items with `usdaFdcId`/`usdaDescription`/`matchedBy`, `models: {vision, text}`, warnings. **No calories in the scan.**

@@ -50,9 +50,17 @@ public class FoodEntry {
 
     @Column(nullable = false)
     private double kcal;
+
+    // Explicit names: Spring turns camelCase into snake_case only where an upper-case letter sits
+    // BETWEEN lower-case ones, so "carbsG" (G at the end) would become "carbsg", not "carbs_g".
+    // ddl-auto=validate caught this at the first start (2026-11-27).
+    @Column(name = "protein_g")
     private Double proteinG;
+    @Column(name = "carbs_g")
     private Double carbsG;
+    @Column(name = "fat_g")
     private Double fatG;
+    @Column(name = "sugar_g")
     private Double sugarG;
 
     /** An exact moment (TIMESTAMPTZ). Which DAY it belongs to depends on the user's time zone. */

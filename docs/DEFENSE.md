@@ -79,3 +79,27 @@ A: Three things the docs didn't tell me: Foundation foods have no kcal under nut
 - I decided: add the FNDDS dataset, show both model IDs, keep `/calculate` AI-free, and, after the live test showed the word rule picked wrong foods, to let the text model pick among USDA entries during the scan.
 - The AI proposed and I accepted: the fallbacks after the vision call, the key in a header instead of the URL, the number-list answer format.
 - The AI wrote: the Phase 2 Java classes and the 68 tests; it captured the real USDA/Mistral fixtures.
+
+---
+
+## Phase 3 — Food log backend
+
+**Q: What is Flyway, and what does `ddl-auto=validate` do?**
+A: Flyway runs numbered SQL files (`V1__...sql`) once, in order, at startup, and records each one in the table `flyway_schema_history`. On the next start it sees V1 is done and does nothing ("Schema is up to date"). A file that already ran is never edited: every change is a new V2, V3. `ddl-auto=validate` means Hibernate only CHECKS that my entities match the tables and refuses to start if not; it never changes the schema. That check caught a real bug on the first start: `carbsG` was mapped to a column `carbsg` instead of `carbs_g`.
+
+**Q: Why store the calculated values instead of calculating them when you show the day?**
+A: The entry stores what was eaten (e.g. 250 ml juice = 44 kcal), computed once by the server with `NutritionMath.scale`. If USDA updates a food or a label is re-read later, my history doesn't change. The client sends per-100 values and the amount; the server always does the math, so it is the same for every source.
+
+**Q: What does "X % verified" mean?**
+A: The share of today's kcal whose AMOUNT is real, not guessed by AI. Label, barcode and manual entries count (values from the label/USDA, amount set by me); meal photo and voice don't, because their grams were estimated by AI, even though the per-100 values come from USDA. That's `Source.verified()`. An empty day shows no percentage instead of a misleading 0 %.
+
+**Q: Your server will run in UTC. When does "today" start?**
+A: At midnight in Bulgaria. The services ask an injected `Clock` set to `Europe/Sofia` (from config) instead of `LocalDate.now()`. A snack at 00:30 Sofia time is 22:30 UTC the day before, and it still lands on the right day. Because the clock is injected, tests use a fixed clock and check exactly that edge.
+
+**Q: How is bad data kept out of the database?**
+A: Twice: Bean Validation on the request (e.g. amount > 0, unit "g" or "ml", goal 800–6000) gives a readable 400 before anything runs, and CHECK constraints in the SQL reject impossible values even if Java had a bug.
+
+**What I decided vs. what the AI wrote (Phase 3)**
+- I decided: the V1 SQL after reading it, what "verified" means, the Sofia time zone, averaging protein over logged days, adding per-100 values to /calculate.
+- The AI proposed and I accepted: CHECK constraints, DOUBLE PRECISION for Double, a single-row profile table, the injected Clock.
+- The AI wrote: the Phase 3 classes, the migration and the tests (86 total).

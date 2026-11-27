@@ -32,7 +32,8 @@ class NutritionControllerTest {
     void calculatesConfirmedItems() throws Exception {
         when(nutritionService.calculate(any())).thenReturn(new CalculationDto("USDA FoodData Central",
                 List.of(new NutritionItemDto("rice white cooked", 200, true, 2708408L, "Rice, white, cooked, no added fat",
-                        "Survey (FNDDS)", 258.0, 5.3, 56.0, 0.6, null)),
+                        "Survey (FNDDS)", 258.0, 5.3, 56.0, 0.6, null,
+                        new Per100(129.0, 2.67, 27.99, 0.28, null))),
                 new CalculationDto.Totals(258.0, 5.3, 56.0, 0.6), List.of()));
 
         mockMvc.perform(post("/api/nutrition/calculate").contentType(MediaType.APPLICATION_JSON)
@@ -40,7 +41,8 @@ class NutritionControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.source").value("USDA FoodData Central"))
                 .andExpect(jsonPath("$.items[0].usdaDescription").value("Rice, white, cooked, no added fat"))
-                .andExpect(jsonPath("$.totals.kcal").value(258.0));
+                .andExpect(jsonPath("$.totals.kcal").value(258.0))
+                .andExpect(jsonPath("$.items[0].per100.kcal").value(129.0));
     }
 
     @Test

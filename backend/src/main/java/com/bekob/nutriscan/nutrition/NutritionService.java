@@ -33,7 +33,7 @@ public class NutritionService {
 
             if (match.isEmpty()) {
                 warnings.add("USDA has no match for \"" + name + "\". Try a simpler name (e.g. \"rice white cooked\").");
-                results.add(new NutritionItemDto(name, grams, false, null, null, null, null, null, null, null, null));
+                results.add(new NutritionItemDto(name, grams, false, null, null, null, null, null, null, null, null, null));
                 continue;
             }
 
@@ -44,7 +44,8 @@ public class NutritionService {
                     NutritionMath.scale(food.proteinG(), grams),
                     NutritionMath.scale(food.carbsG(), grams),
                     NutritionMath.scale(food.fatG(), grams),
-                    NutritionMath.scale(food.sugarG(), grams));
+                    NutritionMath.scale(food.sugarG(), grams),
+                    new Per100(food.kcal(), food.proteinG(), food.carbsG(), food.fatG(), food.sugarG()));
             results.add(dto);
 
             kcal += dto.kcal();                       // never null: the matcher requires kcal
