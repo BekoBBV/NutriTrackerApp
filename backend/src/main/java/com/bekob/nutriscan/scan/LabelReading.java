@@ -19,4 +19,10 @@ record LabelReading(
         Double saltG,
         Double fiberG,
         String servingSize) {
+
+    /** False when the model claims a label but read no number at all (e.g. a blurry photo). */
+    boolean hasAnyValue() {
+        return energyKj != null || energyKcal != null || fatG != null || saturatedFatG != null
+                || carbsG != null || sugarsG != null || proteinG != null || saltG != null || fiberG != null;
+    }
 }

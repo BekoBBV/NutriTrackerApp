@@ -48,6 +48,9 @@ A: Cloudflare answers HTTP 429 with error code 3036. `CloudflareClient.translate
 **Q: Why check the file's bytes instead of its Content-Type?**
 A: The Content-Type is whatever the client claims. A text file renamed to `.jpg` would pass. JPEG always starts with `FF D8 FF`, PNG with `89 50 4E 47`, WebP with `RIFF....WEBP`. Checking that is cheap and stops junk before it costs AI quota.
 
+**Q: How did you find bugs that the tests didn't catch?**
+A: I ran a code review over the Phase 1 code. It found 10 issues. Two examples: (1) my catch-all error handler turned a simple typo in the URL into a 500 instead of a 404. Spring's own errors know their status, so the handler now keeps it. (2) The number parser glued digits together, so "74 kJ / 17.6 kcal" became 7417.6; now it takes one number next to its unit. Each fix got a test. Then I checked them live, and that live check found something new: for a damaged image Cloudflare sends error code 8006, which isn't on its docs page. So: tests prove the logic, live calls prove my assumptions about the outside API.
+
 **What I decided vs. what the AI wrote (Phase 1)**
 - I decided/approved: loading secrets from `.env` via `spring.config.import`, deleting the DB-dependent `contextLoads` test, the response field names, creating the `nutriscan` role (not superuser) and database in pgAdmin.
 - The AI proposed and I accepted: magic-byte image check, the warning rules and thresholds, hand-written defensive JSON parsing, one retry max, mapping Cloudflare codes 3036/3040.

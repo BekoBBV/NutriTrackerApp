@@ -3,7 +3,9 @@ package com.bekob.nutriscan.common;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
@@ -18,6 +20,7 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
  *   bad input          -> 400
  *   external API fails -> 502
  *   AI quota used up   -> 503
+ *   Spring's own errors (unknown URL, wrong method, ...) -> their own status (404, 405, 415...)
  *   anything else      -> 500 (details only in the server log)
  * </pre>
  */
@@ -61,12 +64,35 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.SERVICE_UNAVAILABLE, "AI_QUOTA_EXCEEDED", e.getMessage());
     }
 
-    /** Last resort: never leak stack traces or internals to the client. */
+    /**
+     * Last resort: never leak stack traces or internals to the client.
+     *
+     * <p>Because this catches {@code Exception}, it also receives Spring MVC's own exceptions
+     * (unknown URL, GET instead of POST, JSON instead of multipart...). Those implement
+     * {@link ErrorResponse} and already know their correct status, so we keep it instead of
+     * turning a simple 404 into a 500.
+     */
     @ExceptionHandler(Exception.class)
     ResponseEntity<ErrorDto> unexpected(Exception e) {
+        if (e instanceof ErrorResponse springError) {
+            HttpStatusCode status = springError.getStatusCode();
+            String detail = springError.getBody().getDetail();
+            log.debug("Client error {}: {}", status.value(), detail);
+            return ResponseEntity.status(status).body(new ErrorDto(codeFor(status),
+                    detail != null ? detail : "Request failed with HTTP " + status.value() + "."));
+        }
         log.error("Unexpected error", e);
         return error(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR",
                 "Something went wrong on the server.");
+    }
+
+    /** Machine-readable code for Spring's own client errors, e.g. 404 -> "NOT_FOUND". */
+    private static String codeFor(HttpStatusCode status) {
+        HttpStatus known = HttpStatus.resolve(status.value());
+        if (known == null) {
+            return "HTTP_" + status.value();
+        }
+        return known == HttpStatus.BAD_REQUEST ? "BAD_INPUT" : known.name();
     }
 
     private static ResponseEntity<ErrorDto> error(HttpStatus status, String code, String message) {

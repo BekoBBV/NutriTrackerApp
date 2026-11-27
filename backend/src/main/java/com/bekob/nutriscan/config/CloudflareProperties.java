@@ -22,6 +22,27 @@ public record CloudflareProperties(
         @NotBlank String apiToken,
         @NotNull @Valid Models models) {
 
+    /**
+     * .env is read with .properties rules, which keep quotes and trailing spaces.
+     * A token written as CF_API_TOKEN="abc " would be sent as "\"abc \"" and get a 401,
+     * so we remove that noise here (validation runs after this constructor).
+     */
+    public CloudflareProperties {
+        accountId = clean(accountId);
+        apiToken = clean(apiToken);
+    }
+
+    private static String clean(String value) {
+        if (value == null) {
+            return null;
+        }
+        String v = value.strip();
+        if (v.length() >= 2 && (v.startsWith("\"") && v.endsWith("\"") || v.startsWith("'") && v.endsWith("'"))) {
+            v = v.substring(1, v.length() - 1).strip();
+        }
+        return v;
+    }
+
     /** Model IDs from the Cloudflare catalog, kept in config because they change. */
     public record Models(
             @NotBlank String vision,

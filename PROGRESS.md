@@ -24,12 +24,23 @@ Phase 2 test photo: Berk's plate image (chicken, rice, zucchini, creamed spinach
 | 8 Polish + submission | 1–2 days | — |
 
 ## Phase 1 — what exists now
-**Run it:** `cd backend` → `$env:JAVA_HOME = "C:\Users\User\.jdks\openjdk-21.0.2"` → `.\mvnw spring-boot:run` (needs Postgres running). Tests: `.\mvnw test` (25 tests, no DB, no network).
+**Run it:** `cd backend` → `$env:JAVA_HOME = "C:\Users\User\.jdks\openjdk-21.0.2"` → `.\mvnw spring-boot:run` (needs Postgres running). Tests: `.\mvnw test` (34 tests, no DB, no network). `GET /api/health` → `{status:"ok"}` (no DB, no AI; the mobile test screen uses it).
+
+**Code review fixes (2026-11-27, after Berk's `/code-review`), all live-checked:**
+- Unknown URL / wrong method / wrong content type now return 404 / 405 / 415 (catch-all handler keeps the status of Spring's `ErrorResponse` exceptions) instead of 500.
+- `LabelReadingParser.number`: takes ONE number from a string (next to "kJ"/"kcal" for energy), handles "1 046" and Cyrillic units; never glues digits ("74 kJ / 17.6 kcal" was 7417.6).
+- A "label" with no readable value → 400 "Couldn't read any values" (was 200 with nulls). Not retried.
+- Cut-off answer (`finish_reason=length`) → 502 at once, no retry (identical request at temperature 0 would be cut off again). Invalid JSON still retries once.
+- Units: "100 ml", "per 100 mL", "на 100 грама" → normalized (was: fell back to g).
+- `server.tomcat.max-swallow-size=50MB`: a 12 MB upload gets the `FILE_TOO_LARGE` JSON instead of a dropped connection.
+- Cloudflare: non-JSON 200 → 502 (was 500). Damaged image → **400**: Cloudflare really sends code **8006** "Invalid data for image" (not on its docs page, observed live); documented 5004 and 3006 are mapped too.
+- `CloudflareProperties` strips quotes/spaces from account ID and token; `.env.example` documents the format rules (no quotes, no `\`).
+- Phase 0 phone screen now calls `/api/health` (the deleted `/hello` gave 404).
 
 | Package | Files | Role |
 |---|---|---|
 | `config` | `CloudflareProperties`, `HttpClientConfig` | `nutriscan.cloudflare.*` (validated at startup), `RestClient` with base URL + Bearer token |
-| `common` | `ErrorDto`, `GlobalExceptionHandler`, `BadInputException` (400), `ExternalApiException` (502), `AiQuotaExceededException` (503) | one error shape `{error, message}` |
+| `common` | `ErrorDto`, `GlobalExceptionHandler`, `BadInputException` (400), `ExternalApiException` (502), `AiQuotaExceededException` (503), `HealthController` | one error shape `{error, message}`; `GET /api/health` |
 | `ai` | `VisionProvider`, `VisionResult` | provider-neutral interface |
 | `ai.cloudflare` | `CloudflareClient`, `CloudflareVisionProvider` | the only Cloudflare HTTP call; logs model/ms/neurons; maps error 3036 → quota, 3040 → busy |
 | `scan` | `ScanController`, `LabelScanService`, `LabelReadingParser`, `LabelReading`, `LabelScanDto`, `ImageType` | `POST /api/scan/label` (multipart part `image`) |

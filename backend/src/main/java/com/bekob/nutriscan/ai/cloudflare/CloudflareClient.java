@@ -6,9 +6,11 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 import com.bekob.nutriscan.common.AiQuotaExceededException;
+import com.bekob.nutriscan.common.BadInputException;
 import com.bekob.nutriscan.common.ExternalApiException;
 import com.bekob.nutriscan.config.CloudflareProperties;
 
@@ -33,6 +35,15 @@ public class CloudflareClient {
     static final int ERROR_DAILY_LIMIT = 3036;
     /** Cloudflare error code: model temporarily out of capacity. */
     static final int ERROR_OUT_OF_CAPACITY = 3040;
+    /** Cloudflare error code: invalid input data (documented on the errors page). */
+    static final int ERROR_INVALID_DATA = 5004;
+    /**
+     * Cloudflare error code: "Invalid data for image - corrupt image data". Not on the docs
+     * page; observed live on 2026-11-27 when uploading a damaged JPEG.
+     */
+    static final int ERROR_INVALID_IMAGE = 8006;
+    /** Cloudflare error code: request too large. */
+    static final int ERROR_REQUEST_TOO_LARGE = 3006;
 
     private final RestClient restClient;
     private final CloudflareProperties props;
@@ -71,6 +82,9 @@ public class CloudflareClient {
         } catch (ResourceAccessException e) {
             // Timeout, DNS failure, no internet...
             throw new ExternalApiException("Cloudflare Workers AI could not be reached.", e);
+        } catch (RestClientException e) {
+            // Anything else, e.g. a 200 answer that isn't JSON (an HTML page from a proxy).
+            throw new ExternalApiException("Cloudflare Workers AI returned an unreadable response.", e);
         }
 
         long ms = (System.nanoTime() - start) / 1_000_000;
@@ -104,6 +118,13 @@ public class CloudflareClient {
         }
         if (code == ERROR_OUT_OF_CAPACITY) {
             return new ExternalApiException("The AI model is busy right now. Please try again in a moment.");
+        }
+        // These two are about OUR input (the photo), not a Cloudflare outage -> 400, not 502.
+        if (code == ERROR_INVALID_DATA || code == ERROR_INVALID_IMAGE) {
+            return new BadInputException("The image could not be processed (it may be damaged). Please try another photo.");
+        }
+        if (code == ERROR_REQUEST_TOO_LARGE) {
+            return new BadInputException("The image is too large for the AI model. Please use a smaller photo.");
         }
         return new ExternalApiException("Cloudflare Workers AI error (HTTP " + httpStatus + ", code " + code + ").");
     }

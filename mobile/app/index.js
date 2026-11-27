@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
-// TEMPORARY Phase 0 screen: proves the phone can reach the Spring Boot backend.
+// TEMPORARY screen: proves the phone can reach the Spring Boot backend (GET /api/health).
 // Phase 5 replaces this with the real Today screen, and the fetch moves into api.js.
 
 // Inlined at bundle time from mobile/.env. Must be a LAN IP or a public URL,
@@ -20,7 +20,7 @@ export default function HelloScreen() {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10000);
     try {
-      const res = await fetch(`${API_URL}/hello`, { signal: controller.signal });
+      const res = await fetch(`${API_URL}/api/health`, { signal: controller.signal });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setData(await res.json());
     } catch (e) {
@@ -45,7 +45,7 @@ export default function HelloScreen() {
         {!loading && error && <Text style={styles.error}>{error}</Text>}
         {!loading && data && (
           <>
-            <Text style={styles.big}>{data.message}</Text>
+            <Text style={styles.big}>Backend status: {data.status}</Text>
             <Text style={styles.muted}>{data.serverTime}</Text>
           </>
         )}

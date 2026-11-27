@@ -62,6 +62,28 @@ class LabelReadingParserTest {
     }
 
     @Test
+    void takesOneNumberFromAStringAndNeverGluesDigitsTogether() {
+        LabelReading r = parser.parse("""
+                {"energyKj": "74 kJ / 17.6 kcal", "energyKcal": "74 kJ / 17,6 kcal",
+                 "sugarsG": "0,5-1 g", "proteinG": "-3", "saltG": "traces"}""").orElseThrow();
+
+        assertThat(r.energyKj()).as("number next to kJ, not 7417.6").isEqualTo(74.0);
+        assertThat(r.energyKcal()).as("number next to kcal").isEqualTo(17.6);
+        assertThat(r.sugarsG()).as("first number of a range, not 0.51").isEqualTo(0.5);
+        assertThat(r.proteinG()).as("negative string").isNull();
+        assertThat(r.saltG()).as("no number at all").isNull();
+    }
+
+    @Test
+    void readsSpaceAsThousandsSeparatorAndCyrillicUnits() {
+        LabelReading r = parser.parse("""
+                {"energyKj": "1 046 кДж", "energyKcal": "250 ккал"}""").orElseThrow();
+
+        assertThat(r.energyKj()).isEqualTo(1046.0);
+        assertThat(r.energyKcal()).isEqualTo(250.0);
+    }
+
+    @Test
     void readsTheNotALabelAnswer() {
         assertThat(parser.parse("{\"isNutritionLabel\": false}"))
                 .hasValueSatisfying(r -> assertThat(r.nutritionLabel()).isFalse());

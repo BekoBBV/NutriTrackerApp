@@ -3,6 +3,7 @@ package com.bekob.nutriscan.scan;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -79,6 +80,10 @@ public class LabelScanService {
         if (!r.nutritionLabel()) {
             throw new BadInputException("No nutrition label found in the photo. Try a sharper, closer photo of the table.");
         }
+        if (!r.hasAnyValue()) {
+            // Not retried: the same unreadable photo would give the same empty answer.
+            throw new BadInputException("Couldn't read any values from the label. Try a sharper, closer photo of the table.");
+        }
 
         List<String> warnings = new ArrayList<>();
         Double kcal = resolveKcal(r, warnings);
@@ -98,11 +103,20 @@ public class LabelScanService {
                 r.saltG(), r.fiberG(), r.servingSize(), List.copyOf(warnings));
     }
 
-    /** Calls the model, retrying exactly once if the answer is cut off or not parseable JSON. */
+    /**
+     * Calls the model, retrying exactly once if the answer is not parseable JSON
+     * (a second try can phrase it differently).
+     */
     private LabelReadingWithModel readLabel(byte[] image, String mimeType) {
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             VisionResult result = visionProvider.analyze(image, mimeType, PROMPT);
-            Optional<LabelReading> reading = result.truncated() ? Optional.empty() : parser.parse(result.text());
+            if (result.truncated()) {
+                // Ran out of tokens. The identical request at temperature 0 would be cut off
+                // again, so retrying would only burn quota: fail right away.
+                log.warn("Label answer from {} was cut off (finish_reason=length)", result.model());
+                throw new ExternalApiException("The AI's answer was cut off. Please try again with a closer photo of just the table.");
+            }
+            Optional<LabelReading> reading = parser.parse(result.text());
             if (reading.isPresent()) {
                 return new LabelReadingWithModel(reading.get(), result.model());
             }
@@ -145,15 +159,29 @@ public class LabelScanService {
         }
     }
 
-    private static String normalizeUnit(String unit) {
+    /** Unit words we accept, after digits, spaces and "per"/"на" are removed. */
+    private static final Set<String> ML_WORDS = Set.of("ml", "мл", "milliliter", "milliliters", "millilitre", "millilitres");
+    private static final Set<String> G_WORDS = Set.of("g", "gr", "gram", "grams", "г", "гр", "грам", "грама");
+
+    /**
+     * Maps what the model wrote to "g" or "ml". Models don't always follow the format exactly,
+     * so "100 ml", "per 100 ml", "100g" or "грама" must still work. Unknown -> null.
+     */
+    static String normalizeUnit(String unit) {
         if (unit == null) {
             return null;
         }
-        String u = unit.trim().toLowerCase();
-        if (u.equals("ml") || u.equals("мл")) {
+        // Keep letters only (Latin + Cyrillic): "per 100 ml" -> "perml" -> "ml"
+        String u = unit.toLowerCase().replaceAll("[^a-zа-я]", "");
+        if (u.startsWith("per")) {
+            u = u.substring(3);
+        } else if (u.startsWith("на")) {
+            u = u.substring(2);
+        }
+        if (ML_WORDS.contains(u)) {
             return "ml";
         }
-        if (u.equals("g") || u.equals("гр") || u.equals("г")) {
+        if (G_WORDS.contains(u)) {
             return "g";
         }
         return null;

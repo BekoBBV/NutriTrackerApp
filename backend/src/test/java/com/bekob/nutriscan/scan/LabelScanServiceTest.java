@@ -103,13 +103,50 @@ class LabelScanServiceTest {
     @Test
     void givesUpAfterTwoBadAnswersAndNeverLoops() {
         FakeVision vision = new FakeVision()
-                .answer("", "length")              // cut off (ran out of tokens)
+                .answer("I can't read that.", "stop")
                 .answer("not json at all", "stop")
                 .answer(BANANA_JUICE, "stop");     // must never be reached
 
         assertThatThrownBy(() -> service(vision).scanLabel(IMAGE, "image/jpeg"))
                 .isInstanceOf(ExternalApiException.class);
         assertThat(vision.calls).isEqualTo(LabelScanService.MAX_ATTEMPTS).isEqualTo(2);
+    }
+
+    @Test
+    void cutOffAnswerFailsWithoutRetrying() {
+        // Same request at temperature 0 would be cut off again: a retry only wastes quota.
+        FakeVision vision = new FakeVision()
+                .answer("{\"energyKcal\": 1", "length")
+                .answer(BANANA_JUICE, "stop");     // must never be reached
+
+        assertThatThrownBy(() -> service(vision).scanLabel(IMAGE, "image/jpeg"))
+                .isInstanceOf(ExternalApiException.class)
+                .hasMessageContaining("cut off");
+        assertThat(vision.calls).isEqualTo(1);
+    }
+
+    @Test
+    void labelWithNoReadableValuesIsBadInput() {
+        // e.g. a blurry photo: the model sees a table but can't read any number.
+        FakeVision vision = new FakeVision().answer("""
+                {"isNutritionLabel": true, "per100Unit": "g", "energyKcal": null, "fatG": null}""", "stop");
+
+        assertThatThrownBy(() -> service(vision).scanLabel(IMAGE, "image/jpeg"))
+                .isInstanceOf(BadInputException.class)
+                .hasMessageContaining("Couldn't read any values");
+        assertThat(vision.calls).isEqualTo(1);
+    }
+
+    @Test
+    void normalizesUnitsTheModelWritesInDifferentWays() {
+        assertThat(LabelScanService.normalizeUnit("ml")).isEqualTo("ml");
+        assertThat(LabelScanService.normalizeUnit("100 ml")).isEqualTo("ml");
+        assertThat(LabelScanService.normalizeUnit("per 100 mL")).isEqualTo("ml");
+        assertThat(LabelScanService.normalizeUnit("100 мл")).isEqualTo("ml");
+        assertThat(LabelScanService.normalizeUnit("100g")).isEqualTo("g");
+        assertThat(LabelScanService.normalizeUnit("на 100 грама")).isEqualTo("g");
+        assertThat(LabelScanService.normalizeUnit("kg")).isNull();
+        assertThat(LabelScanService.normalizeUnit(null)).isNull();
     }
 
     @Test
