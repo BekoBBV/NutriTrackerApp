@@ -7,7 +7,10 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "runtimeVersion": {
+        "policy": "appVersion"
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -24,6 +27,20 @@
       "expo-router",
       "expo-status-bar"
     ],
-    "scheme": "nutriscan"
+    "scheme": "nutriscan",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "6307b7ab-1c4c-467a-8f0e-9ac2e88ab313"
+      }
+    },
+    "owner": "beko26",
+    "updates": {
+      "url": "https://u.expo.dev/6307b7ab-1c4c-467a-8f0e-9ac2e88ab313"
+    }
   }
 }

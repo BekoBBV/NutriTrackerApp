@@ -27,8 +27,8 @@
 - [x] Vision curl test on the Bulgarian label (`scripts/test-vision.ps1 -NoThinking`) — all values correct
 - [x] Windows Firewall: inbound TCP 8080 (backend) and 8081 (Expo Metro), Private profile; network is Private
 - [ ] ~~Whisper curl test~~ — **skipped by Berk's decision**, moved to the start of Phase 6 (see Decisions)
-- [ ] iPhone shows "hello" from the PC over Wi-Fi
-- [ ] EAS Update test (Plan A: phone only) — result written below
+- [x] iPhone shows "hello" from the PC over Wi-Fi
+- [x] EAS Update test (Plan A: phone only) — **works**, see below
 - [ ] Deadline → target dates
 - [ ] Commit + push
 
@@ -54,11 +54,16 @@ Sample: `samples/label-bg-banana-juice.jpg` (570×760, 74 KB; converted from the
 Ground truth per 100 ml: energy 74 kJ / 17.6 kcal, fat 0 g, saturated 0 g, carbs 10 g, sugars 4.3 g, protein 0.56 g, salt 0 g. Portion = 250 ml.
 ⚠️ The label is internally inconsistent: 10 g carbs + 0.56 g protein ≈ 42 kcal, but it prints 17.6 kcal. kJ↔kcal agree (74 / 4.184 = 17.7).
 
-### Expo Go over Wi-Fi
-_Pending._ PC LAN IP: `192.168.1.13` (in `mobile/.env`).
+### Expo Go over Wi-Fi — ✅ PASSED (2026-11-27)
+iPhone (Expo Go, SDK 58) showed "hello from NutriScan backend" from the PC at `http://192.168.1.13:8080` (in `mobile/.env`). PC is on Ethernet, phone on Wi-Fi of the same router: fine.
+- Windows PowerShell blocks `npx` (`npx.ps1`, execution policy). Use **`npx.cmd`** (e.g. `npx.cmd expo start`), or Berk may set `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
-### EAS Update (Plan A)
-_Pending._ Note: the current Expo docs (read 2026-11-27) only describe loading EAS updates in **development builds**, not Expo Go. So Plan A is uncertain until tested.
+### EAS Update (Plan A) — ✅ WORKS (2026-11-27)
+- Expo project: `@beko26/nutriscan` (projectId `6307b7ab-1c4c-467a-8f0e-9ac2e88ab313`), `updates.url` + `runtimeVersion {policy: appVersion}` = `1.0.0`.
+- Published: `npx eas-cli@latest update --branch preview --environment preview --platform ios --message "..."`.
+- Test: dev server stopped, iPhone on **5G (no Wi-Fi)**, scanned the QR on the expo.dev update page → **the app opened in Expo Go**. → **Plan A (phone only) is viable.** (The docs only mention dev builds, but Expo Go loaded it.)
+- ⚠️ **Finding:** the published bundle had **no `EXPO_PUBLIC_API_URL`** (screen said "not set", fetch hit `undefined/hello` → 404). With `--environment preview`, EAS takes `EXPO_PUBLIC_*` from **EAS environment variables on expo.dev**, not from `mobile/.env`; `eas env:list --environment preview` showed none. **Fix in Phase 4/5:** `eas env:create --environment preview --name EXPO_PUBLIC_API_URL --value <deployed URL> --visibility plaintext`, then republish.
+- Defense week: keep the update on the expo.dev page and a screenshot of its QR on the phone.
 
 ## Decisions (who decided, why)
 - **Berk:** skip the Whisper/voice test in Phase 0. Voice is Phase 6 (after the submittable line), so it doesn't block anything. Risk carried forward: the iOS recording format must be tested at the start of Phase 6.
@@ -67,6 +72,7 @@ _Pending._ Note: the current Expo docs (read 2026-11-27) only describe loading E
 - **Claude:** the real `backend/` and `mobile/` projects are created now instead of throwaway spikes. Only `HelloController.java` and `mobile/app/index.js` are temporary.
 - **Claude:** Spring Boot **4.2.0** (current default on start.spring.io). In Boot 4 the web starter is `spring-boot-starter-webmvc` (Boot 3: `spring-boot-starter-web`).
 - **Claude:** Expo routes live in `mobile/app/` (not `src/app/`): fewer folders, both are supported.
+- **Claude:** installed `react-dom@19.3.0` explicitly. Without it, npm picks the newest `react-dom` (19.3.1, an optional peer of expo-router), which wants `react@19.3.1` while SDK 58 pins `react@19.3.0` → every `npx expo install` fails with ERESOLVE. Chosen over `--legacy-peer-deps`, which would hide real conflicts.
 
 ## Environment notes
 - JDK 21 is at `C:\Users\User\.jdks\openjdk-21.0.2` but **not on PATH** (`java -version` shows 19). Until fixed, run Maven with:
