@@ -55,6 +55,16 @@
 			<artifactId>postgresql</artifactId>
 			<scope>runtime</scope>
 		</dependency>
+		<!-- Flyway: versioned SQL migrations in src/main/resources/db/migration, run at startup.
+		     Since Flyway 10 each database has its own module, so PostgreSQL needs the second one. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-flyway</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.flywaydb</groupId>
+			<artifactId>flyway-database-postgresql</artifactId>
+		</dependency>
 
 		<!-- Tests: JUnit 5, AssertJ, Mockito, @WebMvcTest -->
 		<dependency>

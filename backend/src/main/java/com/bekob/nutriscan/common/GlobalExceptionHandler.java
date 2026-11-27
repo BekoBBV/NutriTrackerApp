@@ -12,6 +12,7 @@ import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
@@ -22,6 +23,7 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
  *
  * <pre>
  *   bad input          -> 400
+ *   not found          -> 404
  *   external API fails -> 502
  *   AI quota used up   -> 503
  *   Spring's own errors (unknown URL, wrong method, ...) -> their own status (404, 405, 415...)
@@ -46,6 +48,20 @@ public class GlobalExceptionHandler {
                 .sorted()
                 .collect(Collectors.joining("; "));
         return error(HttpStatus.BAD_REQUEST, "BAD_INPUT", "Invalid request: " + fields);
+    }
+
+    /** A URL parameter has the wrong type, e.g. {@code ?date=yesterday} or {@code /api/log/abc}. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ResponseEntity<ErrorDto> badParameter(MethodArgumentTypeMismatchException e) {
+        String expected = e.getRequiredType() == null ? "another type" : e.getRequiredType().getSimpleName();
+        String hint = "LocalDate".equals(expected) ? " (use YYYY-MM-DD)" : "";
+        return error(HttpStatus.BAD_REQUEST, "BAD_INPUT",
+                "Invalid value '" + e.getValue() + "' for '" + e.getName() + "': expected " + expected + hint + ".");
+    }
+
+    @ExceptionHandler(NotFoundException.class)
+    ResponseEntity<ErrorDto> notFound(NotFoundException e) {
+        return error(HttpStatus.NOT_FOUND, "NOT_FOUND", e.getMessage());
     }
 
     /** The body isn't valid JSON, or a field has the wrong type ("grams": "abc"). */

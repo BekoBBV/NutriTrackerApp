@@ -159,6 +159,16 @@ iPhone (Expo Go, SDK 58) showed "hello from NutriScan backend" from the PC at `h
 - Git warns "LF will be replaced by CRLF" on Windows: harmless. Could add a `.gitattributes` later.
 - `mobile/.claude/settings.json` and `mobile/AGENTS.md` were created by the Expo template (not by Berk or Claude). Not committed until Berk decides.
 
+## Phase 3 — IN PROGRESS (stopped at a usage limit, 2026-11-27)
+Berk approved: V1 SQL as written, verified = LABEL/BARCODE/MANUAL (amount real) vs MEAL_PHOTO/VOICE (AI grams), time zone Europe/Sofia via a `Clock` bean, week protein average over days with entries, `per100` block in `/calculate` items.
+**Done (compiles, NOT yet tested or run):** Flyway deps, `V1__create_food_entry_and_user_profile.sql`, `TimeConfig`, `log/` (Source, MealType, FoodEntry, repository, DTOs, FoodLogService, FoodLogController), `profile/` (entity, repository, service, controller, ProfileDto), `nutrition/Per100`, `NotFoundException` (404) + handler for bad URL parameters (400).
+**Left:**
+1. Add `Per100 per100` to `NutritionItemDto` and fill it in `NutritionService` (from `UsdaFood`); update its tests.
+2. Tests: `MealTypeTest`, `FoodLogServiceTest` (mock repo + fixed `Clock`; scaling, default meal, grouping, verified %, Sofia midnight edge, week 0-days, avg protein, delete 404), `FoodLogControllerTest` + `ProfileControllerTest` (validation, bad date, 201/204/404).
+3. First live start: Flyway runs V1 on the `nutriscan` DB → show Berk `flyway_schema_history` in pgAdmin; check `ddl-auto=validate` passes (watch Double↔DOUBLE PRECISION, enums↔VARCHAR).
+4. Live flow: log banana juice (LABEL, 250 ml, breakfast), meal items (MEAL_PHOTO, lunch), GET day/week, PUT profile, DELETE.
+5. PROGRESS/DEFENSE (Flyway, validate, verified %, time zone), commit + push.
+
 ## Next — Phase 3 (do not start until Berk says "next phase")
 1. Explain the Phase 3 plan first and get Berk's OK.
 2. Check the current Flyway setup for Spring Boot 4 (starter name + separate `flyway-database-postgresql` module). Show Berk the `V1__` SQL before running it.
