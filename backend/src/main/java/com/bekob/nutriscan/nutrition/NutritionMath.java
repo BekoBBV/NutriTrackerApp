@@ -2,7 +2,6 @@ package com.bekob.nutriscan.nutrition;
 
 /**
  * Plain nutrition arithmetic, done in Java and never by the AI.
- * (Phase 2 adds scaling per-100 values to the grams eaten.)
  */
 public final class NutritionMath {
 
@@ -29,6 +28,14 @@ public final class NutritionMath {
      */
     public static double estimateKcalFromMacros(double carbsG, double proteinG, double fatG) {
         return round1(carbsG * KCAL_PER_G_CARBS + proteinG * KCAL_PER_G_PROTEIN + fatG * KCAL_PER_G_FAT);
+    }
+
+    /**
+     * Scales a per-100 g value to the amount eaten: 130 kcal/100 g * 200 g = 260 kcal.
+     * Returns null when the source value is unknown (unknown stays unknown, never 0).
+     */
+    public static Double scale(Double per100, double grams) {
+        return per100 == null ? null : round1(per100 * grams / 100.0);
     }
 
     public static double round1(double value) {

@@ -109,7 +109,7 @@ class LabelScanServiceTest {
 
         assertThatThrownBy(() -> service(vision).scanLabel(IMAGE, "image/jpeg"))
                 .isInstanceOf(ExternalApiException.class);
-        assertThat(vision.calls).isEqualTo(LabelScanService.MAX_ATTEMPTS).isEqualTo(2);
+        assertThat(vision.calls).isEqualTo(VisionJsonReader.MAX_ATTEMPTS).isEqualTo(2);
     }
 
     @Test

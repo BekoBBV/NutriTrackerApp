@@ -24,6 +24,14 @@ class NutritionMathTest {
     }
 
     @Test
+    void scalesPer100GramValuesToTheAmountEaten() {
+        assertThat(NutritionMath.scale(130.0, 200)).isEqualTo(260.0);   // cooked rice
+        assertThat(NutritionMath.scale(2.39, 80)).isEqualTo(1.9);       // 1.912 -> 1.9
+        assertThat(NutritionMath.scale(90.0, 0.5)).isEqualTo(0.5);      // 0.45 -> 0.5
+        assertThat(NutritionMath.scale(null, 100)).as("unknown stays unknown, not 0").isNull();
+    }
+
+    @Test
     void roundsToOneDecimal() {
         assertThat(NutritionMath.round1(17.6864)).isEqualTo(17.7);
         assertThat(NutritionMath.round1(17.64)).isEqualTo(17.6);

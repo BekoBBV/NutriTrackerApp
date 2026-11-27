@@ -1,0 +1,50 @@
+{
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\n  \"items\": [\n    {\n      \"input\": \"grilled chicken breast with mustard sauce\",\n      \"searchTerm\": \"chicken breast grilled\"\n    },\n    {\n      \"input\": \"white rice\",\n      \"searchTerm\": \"rice white cooked\"\n    },\n    {\n      \"input\": \"roasted zucchini\",\n      \"searchTerm\": \"zucchini cooked\"\n    },\n    {\n      \"input\": \"creamed spinach\",\n      \"searchTerm\": \"spinach creamed\"\n    }\n  ]\n}",
+        "refusal": null,
+        "annotations": null,
+        "audio": null,
+        "function_call": null,
+        "reasoning": null
+      },
+      "logprobs": null,
+      "finish_reason": "stop",
+      "stop_reason": null,
+      "token_ids": null,
+      "routed_experts": null
+    }
+  ],
+  "response": {
+    "items": [
+      {
+        "input": "grilled chicken breast with mustard sauce",
+        "searchTerm": "chicken breast grilled"
+      },
+      {
+        "input": "white rice",
+        "searchTerm": "rice white cooked"
+      },
+      {
+        "input": "roasted zucchini",
+        "searchTerm": "zucchini cooked"
+      },
+      {
+        "input": "creamed spinach",
+        "searchTerm": "spinach creamed"
+      }
+    ]
+  },
+  "usage": {
+    "prompt_tokens": 106,
+    "completion_tokens": 113,
+    "total_tokens": 219,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 9.083999633789062
+  }
+}

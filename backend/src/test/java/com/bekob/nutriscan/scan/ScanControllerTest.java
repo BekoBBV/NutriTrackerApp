@@ -39,6 +39,34 @@ class ScanControllerTest {
     @MockitoBean
     LabelScanService labelScanService;
 
+    @MockitoBean
+    MealScanService mealScanService;
+
+    @Test
+    void mealScanReturnsItemsAndBothModelIds() throws Exception {
+        when(mealScanService.scanMeal(any(), eq("image/jpeg"))).thenReturn(new MealScanDto(
+                new MealScanDto.Models("@cf/google/gemma-4-26b-a4b-it", "@cf/mistralai/mistral-small-3.1-24b-instruct"),
+                List.of(new MealScanDto.Item("white rice", "rice white cooked", 200)),
+                List.of(MealScanService.ESTIMATE_WARNING)));
+
+        mockMvc.perform(multipart("/api/scan/meal")
+                        .file(new MockMultipartFile("image", "meal.jpg", "image/jpeg", JPEG_BYTES)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.models.vision").value("@cf/google/gemma-4-26b-a4b-it"))
+                .andExpect(jsonPath("$.models.text").value("@cf/mistralai/mistral-small-3.1-24b-instruct"))
+                .andExpect(jsonPath("$.items[0].searchTerm").value("rice white cooked"))
+                .andExpect(jsonPath("$.items[0].estimatedGrams").value(200));
+    }
+
+    @Test
+    void mealScanRejectsNonImagesToo() throws Exception {
+        mockMvc.perform(multipart("/api/scan/meal")
+                        .file(new MockMultipartFile("image", "meal.jpg", "image/jpeg", "text".getBytes())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("BAD_INPUT"));
+        verify(mealScanService, never()).scanMeal(any(), any());
+    }
+
     @Test
     void returnsLabelValuesWithTheModelId() throws Exception {
         when(labelScanService.scanLabel(any(), eq("image/jpeg"))).thenReturn(new LabelScanDto(

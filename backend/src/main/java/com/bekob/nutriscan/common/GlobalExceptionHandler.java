@@ -1,11 +1,15 @@
 package com.bekob.nutriscan.common;
 
+import java.util.stream.Collectors;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.ErrorResponse;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
@@ -32,6 +36,22 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BadInputException.class)
     ResponseEntity<ErrorDto> badInput(BadInputException e) {
         return error(HttpStatus.BAD_REQUEST, "BAD_INPUT", e.getMessage());
+    }
+
+    /** @Valid failed on a JSON body: list every broken field, e.g. "items[0].grams: must be greater than 0". */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ResponseEntity<ErrorDto> invalidBody(MethodArgumentNotValidException e) {
+        String fields = e.getBindingResult().getFieldErrors().stream()
+                .map(f -> f.getField() + ": " + f.getDefaultMessage())
+                .sorted()
+                .collect(Collectors.joining("; "));
+        return error(HttpStatus.BAD_REQUEST, "BAD_INPUT", "Invalid request: " + fields);
+    }
+
+    /** The body isn't valid JSON, or a field has the wrong type ("grams": "abc"). */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ResponseEntity<ErrorDto> unreadableBody(HttpMessageNotReadableException e) {
+        return error(HttpStatus.BAD_REQUEST, "BAD_INPUT", "The request body is not valid JSON for this endpoint.");
     }
 
     @ExceptionHandler(MissingServletRequestPartException.class)
