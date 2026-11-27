@@ -24,7 +24,8 @@
 - [x] Repo skeleton: `.gitignore`, `.env.example`, `PLAN.md`, `docs/design-reference.png`, `samples/`
 - [x] `backend/`: Spring Boot 4.2.0, Java 21, Web only, temporary `GET /hello` — builds, test passes, answers locally
 - [x] `mobile/`: Expo SDK 58 (expo 58.1.0, RN 0.88.1), JavaScript, expo-router, `app/index.js` fetches `/hello` — expo-doctor 20/20
-- [ ] Vision curl test on the Bulgarian label (`scripts/test-vision.ps1`) — waiting for keys in `.env`
+- [x] Vision curl test on the Bulgarian label (`scripts/test-vision.ps1 -NoThinking`) — all values correct
+- [x] Windows Firewall: inbound TCP 8080 (backend) and 8081 (Expo Metro), Private profile; network is Private
 - [ ] ~~Whisper curl test~~ — **skipped by Berk's decision**, moved to the start of Phase 6 (see Decisions)
 - [ ] iPhone shows "hello" from the PC over Wi-Fi
 - [ ] EAS Update test (Plan A: phone only) — result written below
@@ -42,8 +43,14 @@ Fallback vision models if Gemma fails: `@cf/qwen/qwen3.8-27b`, then `@cf/moondre
 Ruled out: Meta Llama vision (EU license), `@cf/llava-hf/llava-1.5-7b-hf` (deprecated 2026-11-20), Kimi / GLM / DeepSeek / Inkling (paid plan only).
 
 ## Test results
-### Vision (label)
-_Pending._ Sample: `samples/label-bg-banana-juice.jpg` (570×760, 74 KB; converted from the WebP Berk sent).
+### Vision (label) — ✅ PASSED (2026-11-27)
+- **Request format that works:** OpenAI-style `messages`, content = `[{type:"text"}, {type:"image_url", image_url:{url:"data:image/jpeg;base64,..."}}]`. Response is OpenAI-style: `result.choices[0].message.content`, plus `result.usage` with **`neurons`**.
+- **Gemma 4 is a reasoning model.** Run 1 (`max_tokens` 400, thinking on): all 400 tokens went into `reasoning_content`, `content` was empty, `finish_reason=length`. → **Always send `chat_template_kwargs: {enable_thinking: false}`** and check `finish_reason` in Java (a `length` finish = treat as invalid JSON).
+- Run 2 (thinking off): **all 8 per-100 ml values exactly correct**, `productName` null (no name on that side of the carton), `servingSize` null (missed the "1 порция = 250 ml" footnote → ask explicitly in Phase 1). 708 tokens in / 101 out, **3.1 s, 9.2 neurons** (~1,000 scans/day fit in the free quota).
+- Returned model name is `@cf/google/gemma-4-26b-a4b-it-external`; we still report the ID we *called*.
+- Windows PowerShell 5.1 decodes the reply as Latin-1 (Cyrillic looks garbled) → the script decodes UTF-8 itself. Not a problem in Java.
+
+Sample: `samples/label-bg-banana-juice.jpg` (570×760, 74 KB; converted from the WebP Berk sent).
 Ground truth per 100 ml: energy 74 kJ / 17.6 kcal, fat 0 g, saturated 0 g, carbs 10 g, sugars 4.3 g, protein 0.56 g, salt 0 g. Portion = 250 ml.
 ⚠️ The label is internally inconsistent: 10 g carbs + 0.56 g protein ≈ 42 kcal, but it prints 17.6 kcal. kJ↔kcal agree (74 / 4.184 = 17.7).
 

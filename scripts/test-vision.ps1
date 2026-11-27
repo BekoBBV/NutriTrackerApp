@@ -10,7 +10,11 @@
 #>
 param(
     [string]$Model = "@cf/google/gemma-4-26b-a4b-it",
-    [string]$Image = "samples\label-bg-banana-juice.jpg"
+    [string]$Image = "samples\label-bg-banana-juice.jpg",
+    # Gemma 4 "thinks" before answering; thinking tokens count against this limit.
+    [int]$MaxTokens = 1500,
+    # Ask the model to skip the thinking step (shorter, cheaper, faster answers).
+    [switch]$NoThinking
 )
 
 $ErrorActionPreference = "Stop"
@@ -50,7 +54,7 @@ Answer with ONLY this JSON object, no markdown, no extra text:
 "@
 
 # OpenAI-style "messages" with an image_url content part.
-$body = @{
+$request = @{
     messages = @(
         @{
             role    = "user"
@@ -60,9 +64,14 @@ $body = @{
             )
         }
     )
-    max_tokens  = 400
+    max_tokens  = $MaxTokens
     temperature = 0
-} | ConvertTo-Json -Depth 10
+}
+if ($NoThinking) {
+    # Gemma's chat template reads this flag (OpenAI-compatible servers pass it through).
+    $request.chat_template_kwargs = @{ enable_thinking = $false }
+}
+$body = $request | ConvertTo-Json -Depth 10
 
 # --- 4. Call Cloudflare --------------------------------------------------
 $uri     = "https://api.cloudflare.com/client/v4/accounts/$($env:CF_ACCOUNT_ID)/ai/run/$Model"
@@ -72,15 +81,25 @@ Write-Host "Model: $Model"
 $sw = [Diagnostics.Stopwatch]::StartNew()
 try {
     # Send UTF-8 bytes explicitly: Windows PowerShell 5.1 would otherwise mangle Cyrillic.
-    $resp = Invoke-RestMethod -Method Post -Uri $uri -Headers $headers `
+    $web = Invoke-WebRequest -UseBasicParsing -Method Post -Uri $uri -Headers $headers `
         -ContentType "application/json; charset=utf-8" `
         -Body ([Text.Encoding]::UTF8.GetBytes($body))
+    # ...and decode the reply as UTF-8 ourselves, for the same reason.
+    $json = [Text.Encoding]::UTF8.GetString($web.RawContentStream.ToArray())
+    $resp = $json | ConvertFrom-Json
 } catch {
     Write-Host "Request failed:" -ForegroundColor Red
     if ($_.ErrorDetails) { Write-Host $_.ErrorDetails.Message } else { Write-Host $_.Exception.Message }
     exit 1
 }
 $sw.Stop()
-Write-Host ("Took {0:N1} s" -f $sw.Elapsed.TotalSeconds)
-Write-Host "--- raw result ---"
-$resp.result | ConvertTo-Json -Depth 10
+
+$choice = $resp.result.choices[0]
+Write-Host ("Took {0:N1} s | finish_reason={1} | tokens in/out={2}/{3} | neurons={4:N1}" -f `
+    $sw.Elapsed.TotalSeconds, $choice.finish_reason, $resp.result.usage.prompt_tokens, `
+    $resp.result.usage.completion_tokens, $resp.result.usage.neurons)
+if ($choice.message.reasoning_content) {
+    Write-Host ("(model also produced {0} chars of hidden reasoning)" -f $choice.message.reasoning_content.Length)
+}
+Write-Host "--- answer ---"
+$choice.message.content
