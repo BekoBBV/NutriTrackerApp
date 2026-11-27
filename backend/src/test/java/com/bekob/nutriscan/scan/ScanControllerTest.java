@@ -1,0 +1,85 @@
+package com.bekob.nutriscan.scan;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import com.bekob.nutriscan.common.AiQuotaExceededException;
+
+/**
+ * Web layer only (no database, no Cloudflare): the service is a Mockito mock.
+ * Checks input validation and that errors come back as clean JSON with the right status.
+ */
+@WebMvcTest(ScanController.class)
+class ScanControllerTest {
+
+    /** Smallest byte sequence that ImageType recognizes as JPEG (FF D8 FF ...). */
+    private static final byte[] JPEG_BYTES = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+
+    @Autowired
+    MockMvc mockMvc;
+
+    @MockitoBean
+    LabelScanService labelScanService;
+
+    @Test
+    void returnsLabelValuesWithTheModelId() throws Exception {
+        when(labelScanService.scanLabel(any(), eq("image/jpeg"))).thenReturn(new LabelScanDto(
+                "@cf/google/gemma-4-26b-a4b-it", null, "ml", 17.6, 74.0, 0.0, 0.0, 10.0, 4.3, 0.56, 0.0, null,
+                "250 ml", List.of()));
+
+        mockMvc.perform(multipart("/api/scan/label")
+                        .file(new MockMultipartFile("image", "label.jpg", "image/jpeg", JPEG_BYTES)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.model").value("@cf/google/gemma-4-26b-a4b-it"))
+                .andExpect(jsonPath("$.energyKcal").value(17.6))
+                .andExpect(jsonPath("$.per100Unit").value("ml"));
+    }
+
+    @Test
+    void rejectsAFileThatIsNotReallyAnImage() throws Exception {
+        // Claims to be a JPEG, but the bytes are plain text.
+        MockMultipartFile fake = new MockMultipartFile("image", "label.jpg", "image/jpeg",
+                "definitely not an image".getBytes());
+
+        mockMvc.perform(multipart("/api/scan/label").file(fake))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("BAD_INPUT"))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("JPEG, PNG or WebP")));
+
+        verify(labelScanService, never()).scanLabel(any(), any()); // no AI quota spent
+    }
+
+    @Test
+    void rejectsAMissingImagePart() throws Exception {
+        mockMvc.perform(multipart("/api/scan/label")
+                        .file(new MockMultipartFile("photo", "label.jpg", "image/jpeg", JPEG_BYTES)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("BAD_INPUT"));
+    }
+
+    @Test
+    void quotaExceededBecomes503() throws Exception {
+        when(labelScanService.scanLabel(any(), any()))
+                .thenThrow(new AiQuotaExceededException("The free daily AI limit is used up."));
+
+        mockMvc.perform(multipart("/api/scan/label")
+                        .file(new MockMultipartFile("image", "label.jpg", "image/jpeg", JPEG_BYTES)))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.error").value("AI_QUOTA_EXCEEDED"));
+    }
+}

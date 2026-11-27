@@ -1,0 +1,26 @@
+{
+    "id":  "fe4ff43cfd654a89ace72241e7c641e7",
+    "object":  "chat.completion",
+    "created":  1795794612,
+    "model":  "@cf/google/gemma-4-26b-a4b-it-external",
+    "choices":  [
+                    {
+                        "index":  0,
+                        "message":  {
+                                        "role":  "assistant",
+                                        "content":  "{\"productName\": null, \"per100Unit\": \"ml\", \"energyKj\": 74, \"energyKcal\": 17.6, \"fatG\": 0, \"saturatedFatG\": 0, \"carbsG\": 10, \"sugarsG\": 4.3, \"proteinG\": 0.56, \"saltG\": 0, \"fiberG\": null, \"servingSize\": null}"
+                                    },
+                        "finish_reason":  "stop",
+                        "logprobs":  null
+                    }
+                ],
+    "usage":  {
+                  "prompt_tokens":  708,
+                  "completion_tokens":  101,
+                  "total_tokens":  809,
+                  "prompt_tokens_details":  {
+                                                "cached_tokens":  0
+                                            },
+                  "neurons":  9.190908432006836
+              }
+}

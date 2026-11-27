@@ -14,7 +14,9 @@ param(
     # Gemma 4 "thinks" before answering; thinking tokens count against this limit.
     [int]$MaxTokens = 1500,
     # Ask the model to skip the thinking step (shorter, cheaper, faster answers).
-    [switch]$NoThinking
+    [switch]$NoThinking,
+    # Optional: save Cloudflare's raw "result" JSON here (used as a unit-test fixture).
+    [string]$SaveTo
 )
 
 $ErrorActionPreference = "Stop"
@@ -93,6 +95,13 @@ try {
     exit 1
 }
 $sw.Stop()
+
+if ($SaveTo) {
+    # Keep Cloudflare's own JSON for "result" untouched (UTF-8, no BOM).
+    $resultJson = ($resp.result | ConvertTo-Json -Depth 20)
+    [IO.File]::WriteAllText((Join-Path $root $SaveTo), $resultJson, (New-Object Text.UTF8Encoding $false))
+    Write-Host "Saved raw result to $SaveTo"
+}
 
 $choice = $resp.result.choices[0]
 Write-Host ("Took {0:N1} s | finish_reason={1} | tokens in/out={2}/{3} | neurons={4:N1}" -f `
