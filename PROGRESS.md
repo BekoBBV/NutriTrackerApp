@@ -4,7 +4,10 @@
 > Repo: https://github.com/BekoBBV/NutriTrackerApp · local folder `C:\Users\User\Desktop\NutriScanApp`
 
 ## Current status
-**Phase 1 — Backend skeleton + Cloudflare + label photo: ✅ DONE** (2026-11-27), pending Berk's own Postman check. Next: Phase 2, waiting for Berk's "next phase".
+**Phase 1 — Backend skeleton + Cloudflare + label photo: ✅ DONE** (2026-11-27), verified by Berk himself (server started from his own terminal, label scan returned values + model ID). Next: Phase 2, waiting for Berk's "next phase".
+
+**Start the backend (Berk's terminal):** `cd backend` → `$env:JAVA_HOME = "C:\Users\User\.jdks\openjdk-21.0.2"` → `.\mvnw spring-boot:run` → wait for "Started NutriscanApplication" → Ctrl+C stops it. Postman was not installed on 2026-11-27 (`curl.exe -F "image=@..."` works too).
+Phase 2 test photo: Berk's plate image (chicken, rice, zucchini, creamed spinach) is a web/stock photo → fine for dev tests, but use **his own plate photo** for screenshots, recording and the defense.
 
 **No target deadline** (Berk, 2026-11-27), so phases have no target dates. The effort column is a rough guide only. If a deadline appears, turn it into dates here.
 
