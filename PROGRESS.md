@@ -182,19 +182,11 @@ iPhone (Expo Go, SDK 58) showed "hello from NutriScan backend" from the PC at `h
 - Git warns "LF will be replaced by CRLF" on Windows: harmless. Could add a `.gitattributes` later.
 - `mobile/.claude/settings.json` and `mobile/AGENTS.md` were created by the Expo template (not by Berk or Claude). Not committed until Berk decides.
 
-## Phase 3 — IN PROGRESS (stopped at a usage limit, 2026-11-27)
-Berk approved: V1 SQL as written, verified = LABEL/BARCODE/MANUAL (amount real) vs MEAL_PHOTO/VOICE (AI grams), time zone Europe/Sofia via a `Clock` bean, week protein average over days with entries, `per100` block in `/calculate` items.
-**Done (compiles, NOT yet tested or run):** Flyway deps, `V1__create_food_entry_and_user_profile.sql`, `TimeConfig`, `log/` (Source, MealType, FoodEntry, repository, DTOs, FoodLogService, FoodLogController), `profile/` (entity, repository, service, controller, ProfileDto), `nutrition/Per100`, `NotFoundException` (404) + handler for bad URL parameters (400).
-**Left:**
-1. Add `Per100 per100` to `NutritionItemDto` and fill it in `NutritionService` (from `UsdaFood`); update its tests.
-2. Tests: `MealTypeTest`, `FoodLogServiceTest` (mock repo + fixed `Clock`; scaling, default meal, grouping, verified %, Sofia midnight edge, week 0-days, avg protein, delete 404), `FoodLogControllerTest` + `ProfileControllerTest` (validation, bad date, 201/204/404).
-3. First live start: Flyway runs V1 on the `nutriscan` DB → show Berk `flyway_schema_history` in pgAdmin; check `ddl-auto=validate` passes (watch Double↔DOUBLE PRECISION, enums↔VARCHAR).
-4. Live flow: log banana juice (LABEL, 250 ml, breakfast), meal items (MEAL_PHOTO, lunch), GET day/week, PUT profile, DELETE.
-5. PROGRESS/DEFENSE (Flyway, validate, verified %, time zone), commit + push.
-
-## Next — Phase 3 (do not start until Berk says "next phase")
-1. Explain the Phase 3 plan first and get Berk's OK.
-2. Check the current Flyway setup for Spring Boot 4 (starter name + separate `flyway-database-postgresql` module). Show Berk the `V1__` SQL before running it.
-3. `food_entry` + `user_profile` tables, `FoodEntry` entity/repository, `FoodLogService`; `POST /api/log` (server calculates totals from per-100 values + amount), `GET /api/log?date=`, `GET /api/log/week`, `DELETE /api/log/{id}`, `GET/PUT /api/profile`.
-4. Verified-% = kcal from LABEL/BARCODE/USDA-matched foods vs. AI-estimated grams (decide exactly what counts with Berk).
-5. Unit tests stay DB-free; repository test only if really needed (separate `nutriscan_test` DB).
+## Next — Phase 4 (do not start until Berk says "next phase")
+1. Explain the Phase 4 plan first and get Berk's OK.
+2. Compare 2–3 hosts with a free/student tier (Render, Railway, Fly.io, ...): CURRENT pricing, sleep after inactivity, free Postgres expiry. Recommend one, Berk chooses.
+3. Managed Postgres; Flyway runs V1 there (check the host's Postgres version; Flyway is verified up to 18).
+4. Package the backend (Dockerfile or buildpack). Secrets in the host's env settings: CF_ACCOUNT_ID, CF_API_TOKEN, USDA_API_KEY, DB_URL, DB_USER, DB_PASSWORD, APP_KEY.
+5. X-App-Key filter: every /api/** request without the right key -> 401 (decide whether /api/health stays open for the host's health check).
+6. Measure the cold-start time (GET /api/health) and write it here; the mobile fetch timeout must cope.
+7. Set EXPO_PUBLIC_API_URL as an EAS environment variable (finding from Phase 0).
