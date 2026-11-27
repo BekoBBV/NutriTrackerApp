@@ -25,3 +25,30 @@ A: 10,000 "neurons" per day, reset at 00:00 UTC. After that, calls fail. One lab
 - I decided: the whole plan and stack, skipping the voice test until Phase 6, the GitHub repo, which label to test with.
 - I approved the AI's suggestions: the three models, creating the real backend/mobile folders right away.
 - The AI wrote: `.gitignore`, `.env.example`, `scripts/test-vision.ps1`, `HelloController.java`, the Expo hello screen, and the first drafts of PROGRESS.md and this file.
+
+---
+
+## Phase 1 — Backend skeleton, Cloudflare, label photo
+
+**Q: Show me where Cloudflare is called.**
+A: `backend/src/main/java/com/bekob/nutriscan/ai/cloudflare/CloudflareClient.java`, method `run(model, body)`. It sends `POST /accounts/{accountId}/ai/run/{model}` with the Bearer token. It's the only class that talks to Cloudflare. `CloudflareVisionProvider` builds the vision request (image as a base64 data URI, thinking off) and calls `run`. The entry point is `ScanController.scanLabel` → `LabelScanService.scanLabel`.
+
+**Q: Walk me through a label photo, from upload to response.**
+A: (1) `ScanController` gets the multipart file, checks it isn't empty and that its first bytes really are JPEG/PNG/WebP. (2) `LabelScanService` sends the image with a prompt that says "read only, don't calculate, answer only JSON, null if missing". (3) `LabelReadingParser` cuts out the `{...}`, tolerates comma decimals. If the answer is unusable or cut off, we retry once, then return 502. (4) If the model says it's not a label → 400. (5) Java fills kcal from kJ if needed and adds warnings. (6) The response `LabelScanDto` includes `model`, so you can see which AI read it.
+
+**Q: Where is kJ converted, and why not by the AI?**
+A: In `NutritionMath.kjToKcal` (kJ ÷ 4.184), called from `LabelScanService`. Language models are bad at reliable arithmetic and may "fix" numbers. The prompt forbids converting, and Java does it the same way every time, and it's unit-tested. Example: my banana-juice label prints 17.6 kcal, but its macros suggest ~42 kcal. The app keeps the printed value and only shows a warning, because the label is the verified source.
+
+**Q: What does the `VisionProvider` interface buy you?**
+A: The scan logic depends on "something that can analyze an image", not on Cloudflare. In tests I plug in a fake provider with scripted answers, so I can test retries, "not a label" and the kJ rules without network or quota. A local model would be one new class implementing the interface.
+
+**Q: What happens when the free AI quota runs out?**
+A: Cloudflare answers HTTP 429 with error code 3036. `CloudflareClient.translateError` turns that into `AiQuotaExceededException`, and `GlobalExceptionHandler` returns 503 `AI_QUOTA_EXCEEDED` with "resets at 00:00 UTC". We retry at most once and only for a bad answer, never for quota errors, so the app can't burn the quota in a loop. Every call logs its neuron cost (a label scan ≈ 9 of 10,000 per day).
+
+**Q: Why check the file's bytes instead of its Content-Type?**
+A: The Content-Type is whatever the client claims. A text file renamed to `.jpg` would pass. JPEG always starts with `FF D8 FF`, PNG with `89 50 4E 47`, WebP with `RIFF....WEBP`. Checking that is cheap and stops junk before it costs AI quota.
+
+**What I decided vs. what the AI wrote (Phase 1)**
+- I decided/approved: loading secrets from `.env` via `spring.config.import`, deleting the DB-dependent `contextLoads` test, the response field names, creating the `nutriscan` role (not superuser) and database in pgAdmin.
+- The AI proposed and I accepted: magic-byte image check, the warning rules and thresholds, hand-written defensive JSON parsing, one retry max, mapping Cloudflare codes 3036/3040.
+- The AI wrote: all Phase 1 Java classes and the 25 tests. The parser test uses a real Cloudflare response captured with the test script.

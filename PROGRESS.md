@@ -4,14 +4,14 @@
 > Repo: https://github.com/BekoBBV/NutriTrackerApp · local folder `C:\Users\User\Desktop\NutriScanApp`
 
 ## Current status
-**Phase 0 — Test run: ✅ DONE** (2026-11-27). Next: Phase 1, waiting for Berk's "next phase".
+**Phase 1 — Backend skeleton + Cloudflare + label photo: ✅ DONE** (2026-11-27), pending Berk's own Postman check. Next: Phase 2, waiting for Berk's "next phase".
 
 **No target deadline** (Berk, 2026-11-27), so phases have no target dates. The effort column is a rough guide only. If a deadline appears, turn it into dates here.
 
 | Phase | Rough effort | Status |
 |---|---|---|
 | 0 Test run | ½ day | ✅ done 2026-11-27 |
-| 1 Backend + label photo | 1–2 days | — |
+| 1 Backend + label photo | 1–2 days | ✅ done 2026-11-27 |
 | 2 Meal photo + USDA + text LLM | 1–2 days | — |
 | 3 Food log backend | 1–2 days | — |
 | 4 Deploy backend | 1 day | — |
@@ -19,6 +19,33 @@
 | 6 Voice | 1 day | — |
 | 7 Barcode, water, goal | 2 days | — |
 | 8 Polish + submission | 1–2 days | — |
+
+## Phase 1 — what exists now
+**Run it:** `cd backend` → `$env:JAVA_HOME = "C:\Users\User\.jdks\openjdk-21.0.2"` → `.\mvnw spring-boot:run` (needs Postgres running). Tests: `.\mvnw test` (25 tests, no DB, no network).
+
+| Package | Files | Role |
+|---|---|---|
+| `config` | `CloudflareProperties`, `HttpClientConfig` | `nutriscan.cloudflare.*` (validated at startup), `RestClient` with base URL + Bearer token |
+| `common` | `ErrorDto`, `GlobalExceptionHandler`, `BadInputException` (400), `ExternalApiException` (502), `AiQuotaExceededException` (503) | one error shape `{error, message}` |
+| `ai` | `VisionProvider`, `VisionResult` | provider-neutral interface |
+| `ai.cloudflare` | `CloudflareClient`, `CloudflareVisionProvider` | the only Cloudflare HTTP call; logs model/ms/neurons; maps error 3036 → quota, 3040 → busy |
+| `scan` | `ScanController`, `LabelScanService`, `LabelReadingParser`, `LabelReading`, `LabelScanDto`, `ImageType` | `POST /api/scan/label` (multipart part `image`) |
+| `nutrition` | `NutritionMath` | `kjToKcal`, Atwater estimate (Phase 2 adds gram scaling here) |
+
+**Live results (2026-11-27, `samples/label-bg-banana-juice.jpg`):**
+- Label → 200, all values correct, `servingSize: "250 ml"` (the new prompt finds it; Phase 0 didn't), warning "Label values look inconsistent: prints 17.6 kcal, macros suggest 42.2". 5.5 s, 9.1 neurons.
+- Text file named `.jpg` → 400 `BAD_INPUT` "Unsupported image format", no AI call.
+- Non-label photo (`docs/design-reference.png`) → 400 `BAD_INPUT` "No nutrition label found". 1.8 s, 6.2 neurons.
+
+**Postman check for Berk:** `POST http://localhost:8080/api/scan/label`, Body → form-data, key `image`, type **File**, choose a JPEG. (iPhone photos may be HEIC → export/share as JPEG, or take a screenshot.)
+
+**Phase 1 decisions**
+- **Berk** approved: `.env` loaded by `spring.config.import=optional:file:../.env[.properties]` (works; host env vars take over in Phase 4); `contextLoads` test deleted (needed a DB); response field names.
+- **Claude:** image type checked by **magic bytes**, not by the client's Content-Type. Not-a-label → 400 (plan's "bad input"). Upload limit 5 MB → 400 `FILE_TOO_LARGE`. Read timeout 45 s.
+- **Claude:** parsing is done by hand on a `JsonNode` (not auto-mapped to a record) so `"0,56 g"`, `"<0,5"`, ```` ```json ```` fences and chatter are tolerated. Unparseable or `finish_reason=length` → retry once → 502.
+- **Claude:** warnings, never corrections: kJ-only (converted), kJ≠kcal, kcal far from 4/4/9 macros (>15 kcal AND >25 %), unit unknown (assume g), no serving size.
+- Boot 4 specifics met: `spring-boot-starter-restclient` (RestClient is its own module), Jackson 3 `tools.jackson.*` with `asString()` (was `asText()`), `@MockitoBean` (replaces `@MockBean`), `@WebMvcTest` in `org.springframework.boot.webmvc.test.autoconfigure`.
+- Postgres: role `nutriscan` (login, not superuser) owns database `nutriscan`. No tables yet (Flyway in Phase 3); `ddl-auto=validate`.
 
 ## Phase 0 checklist
 - [x] Accounts: Cloudflare (token verified active, test model call OK), USDA key, Expo account, GitHub repo, JDK 21
@@ -83,12 +110,14 @@ iPhone (Expo Go, SDK 58) showed "hello from NutriScan backend" from the PC at `h
 - Windows PowerShell 5.1: use `curl.exe` not `curl`; send JSON bodies as UTF-8 bytes (see `scripts/test-vision.ps1`).
 
 ## Ideas / known problems
-- Phase 1 idea: a "label looks inconsistent" warning when printed kcal differs a lot from 4·carbs + 4·protein + 9·fat (the banana juice is a real example). The app still stores the **printed** value; it only warns.
+- ~~Phase 1 idea: "label looks inconsistent" warning~~ → implemented in `LabelScanService`.
+- `samples/label-bg-banana-juice.jpg` is only 570×760 (from the chat attachment). Real iPhone photos are bigger; the app will compress them in Phase 5.
+- Git warns "LF will be replaced by CRLF" on Windows: harmless. Could add a `.gitattributes` later.
 - `mobile/.claude/settings.json` and `mobile/AGENTS.md` were created by the Expo template (not by Berk or Claude). Not committed until Berk decides.
 
-## Next — Phase 1 (do not start until Berk says "next phase")
-1. Explain the Phase 1 plan first and get Berk's OK.
-2. Delete `HelloController.java`; add Data JPA, PostgreSQL driver, Validation to `backend/pom.xml`.
-3. pgAdmin walkthrough: `nutriscan` database + `nutriscan` user (password into `.env` → `DB_PASSWORD`).
-4. `CloudflareClient` + `CloudflareVisionProvider` using the request format proven in Phase 0 (`image_url` data URI, `chat_template_kwargs.enable_thinking=false`, check `finish_reason`).
-5. `POST /api/scan/label` → `LabelScanDto` (+ ask explicitly for the serving size), kJ→kcal in Java, unit tests.
+## Next — Phase 2 (do not start until Berk says "next phase")
+1. Explain the Phase 2 plan first and get Berk's OK.
+2. Check current USDA FoodData Central docs (search endpoint, nutrient IDs for kcal/protein/carbs/fat, Foundation/SR Legacy data types). Key is in `.env` as `USDA_API_KEY`.
+3. `UsdaClient`, `NutritionMath.scale(...)`, `POST /api/nutrition/calculate`.
+4. `POST /api/scan/meal`: vision → `[{name, estimatedGrams}]` (reuse `VisionProvider`, parser pattern, one retry); then `TextParser` → `CloudflareTextParser` (Mistral Small 3.1, `guided_json`) to normalize names for USDA. Check the Mistral request format with a curl test first (as in Phase 0).
+5. Need a real plate photo (rice + chicken + salad) in `samples/`.
