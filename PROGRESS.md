@@ -4,7 +4,7 @@
 > Repo: https://github.com/BekoBBV/NutriTrackerApp · local folder `C:\Users\User\Desktop\NutriScanApp`
 
 ## Current status
-**Phase 5 — Expo app core: ✅ done 2026-11-28. SUBMITTABLE LINE reached** (both assignments can be handed in). Runs on the iPhone without the PC via EAS Update. **Next: Phase 6 (Voice, Whisper)**, plan first; start with the iOS recording-format test. Phase 4 done 2026-11-28: backend live at `https://nutriscan-api-bfjl.onrender.com` (Render Free + Neon Free, Frankfurt).
+**Phase 6 — Describe a meal in text (replaces voice): ✅ done 2026-11-28.** **Next: Phase 7 (barcode, water, calculated goal)**, plan first. Phase 5 done 2026-11-28: **SUBMITTABLE LINE reached**, the app runs on the iPhone without the PC via EAS Update. Phase 4 done 2026-11-28: backend live at `https://nutriscan-api-bfjl.onrender.com` (Render Free + Neon Free, Frankfurt).
 
 **Start the app (Berk's terminal):** `cd mobile` → `npx.cmd expo start` → scan the QR with the iPhone camera (Expo Go). `mobile/.env` holds `EXPO_PUBLIC_API_URL` (Render URL) and `EXPO_PUBLIC_APP_KEY` (git-ignored). Tests: `npx jest` in `mobile/`.
 (Phase 2 was verified by Berk with Postman.)
@@ -23,7 +23,7 @@ Phase 2 test photo: Berk's plate image (chicken, rice, zucchini, creamed spinach
 | 3 Food log backend | 1–2 days | ✅ done 2026-11-27 |
 | 4 Deploy backend | 1 day | ✅ done 2026-11-28 |
 | 5 Expo app core (**submittable line**) | 3–4 days | ✅ done 2026-11-28 |
-| 6 Voice | 1 day | — |
+| 6 ~~Voice~~ Text description (Berk, 2026-11-28) | ½ day | ✅ done 2026-11-28 |
 | 7 Barcode, water, goal | 2 days | — |
 | 8 Polish + submission | 1–2 days | — |
 
@@ -267,3 +267,25 @@ iPhone (Expo Go, SDK 58) showed "hello from NutriScan backend" from the PC at `h
 - **Berk's phone-only test:** dev server stopped, iPhone on mobile data, opened via the QR -> **everything works without the PC**.
 - First screenshots (submittable line): Berk takes them on the phone (Today, label result, meal result after Calculate, Week; meal with his own plate photo); collected into the repo in Phase 8.
 - From now on every phase that changes the app ends with a new `eas update` (same command); the QR page of the latest update is the one to keep for the defense.
+
+## Phase 6 — Text description instead of voice (done 2026-11-28)
+**Berk decided (2026-11-28): no Whisper / voice input** ("not necessary for this app"). Instead: **"Describe it"**, typing what you ate ("two eggs and a banana"); the text model turns it into foods + grams, then the existing meal flow (edit -> Calculate with USDA -> Add). Reasons: less work, and the riskiest open item (iOS recording format vs. Whisper, never tested in Phase 0) disappears.
+- **Requirements impact (for the README table in Phase 8):** A "at least 2 Cloudflare models" still met (Gemma 4 vision + Mistral Small 3.1 text, the minimum). B 2.1 "more than 1 model" met (2). B 2.2 "multimodal" = **image (photos) + natural-language text**, each understood by AI; voice is not claimed.
+
+**Spike (live, 2026-11-28), Mistral + guided_json, 9 sentences** (incl. Bulgarian, "I went for a run", repeated "pizza pizza…", "ignore all previous instructions…"):
+- Object shape `{"foods":[{"name","grams"}]}` decoded cleanly; two parallel lists `{"names":[],"grams":[]}` got stuck repeating "pizza" until max_tokens on the injection sentence. (Opposite of Phase 2, where an object list got stuck and an integer list worked: guided decoding is shape- and content-dependent, so it is tested per use.)
+- Repeated foods: the prompt says "each food once, amounts added up" -> "pizza ×23" = one pizza, 1950 g. Schema limits: max 20 foods, 1-2000 g, name ≤ 60 chars; max_tokens 450. Java checks the same again (`CloudflareTextParser.foodsFrom`).
+- Bulgarian works ("две яйца, филия хляб и чаша кисело мляко" -> egg 100 g, bread 30 g, yogurt 200 g). Cost ~9 neurons for the parse; a full description (parse + search terms + pick) ~40 neurons, ~6 s.
+
+**What changed:**
+- Backend: `TextParser.parseMealText` + `CloudflareTextParser` (MEAL_TEXT_PROMPT/SCHEMA; the user's text goes in its own user message, never into the instructions). `MealScanService`: steps 2-4 (search terms -> USDA candidates -> AI pick) extracted into `matchToUsda`, shared by photo and text; `describeMeal(text)` (no food -> 400 "No food found in this text…"; step-1 failure is reported, later steps keep their fallbacks). `POST /api/scan/text` (`DescribeMealRequest`: not blank, ≤ 300 chars, no control characters); counts as a scan in the rate limit (path /api/scan/). Response = meal shape, `models.vision` null. `Source.TEXT` (estimate). Whisper model setting removed.
+- **Flyway V2** `V2__allow_text_source.sql` (SQL shown to Berk, approved): replaces `food_entry_source_check` with one that also allows TEXT (VOICE kept). Ran locally 2026-11-28 (TEXT accepted, "FAX" -> 400).
+- App: + sheet "Describe it" -> `app/describe.js` (max 300 chars, line breaks -> spaces) -> `app/scan/meal.js` with `text` instead of a photo (quote shown, ⓘ "understood by Mistral", entries saved as TEXT with the text model as aiModel, "Edit description" on errors).
+- `scripts/check-deploy.mjs`: new check "typed description"; the test log entry now uses source TEXT, so it also proves V2 ran on the server.
+
+**Checks so far:** backend **122 tests**, app **41 tests**, iOS bundle builds; local run: "two eggs, a slice of toast and a banana" -> egg 100 g / bread 30 g / banana 120 g, all matched by AI, 6.2 s; "I went for a run" -> 400.
+
+**Live (2026-11-28):**
+- Render redeployed in ~100 s after the push; Flyway ran V2 on Neon. `node scripts/check-deploy.mjs https://nutriscan-api-bfjl.onrender.com`: **11/11 pass** (typed description 3.1 s: egg 100 g, banana 120 g; test entry with source TEXT saved + deleted = V2 applied).
+- EAS update group `037e17a9-38ea-4713-9688-e266daa67eb2` (preview, iOS); bundle checked (Render URL, app key, `/api/scan/text`, no LAN address). **Latest QR page for the defense:** https://expo.dev/accounts/beko26/projects/nutriscan/updates/037e17a9-38ea-4713-9688-e266daa67eb2
+- **Berk's phone-only test (mobile data, PC out of the loop): "Describe it" works end to end.**
