@@ -321,11 +321,11 @@ iPhone (Expo Go, SDK 58) showed "hello from NutriScan backend" from the PC at `h
 Plan presented 2026-11-28 (clean-up, README with Bulgarian requirements map, defense cheat sheet, secret scan, submission folder, Berk's screenshots + recording). Berk: start with step 1 only. Open questions for Berk: the original Bulgarian text of assignment B; how the work is submitted (ZIP / GitHub link; same for A and B?).
 
 **Step 1, clean-up (2026-11-28):**
-- Stale comments fixed (ExternalApiException, RateLimitFilter, ScanController meal docs,  marked unused since Phase 6); README first line no longer says voice.
-- PLAN rule "no hardcoded colors in screens": 13 color codes in 7 files moved to  tokens (paperPlaceholder, paperLine, paperEmpty, dangerOnPaper, goalLine, backdrop).
-- Duplicated "Cancel" bars in the meal and describe screens replaced by .
-- ** added** (ESLint 9 + eslint-config-expo, , Jest globals for tests): 11 findings fixed, now 0. Two were real React issues (): the product screen now fetches with the React-docs pattern (state set only in promise callbacks,  flag, "Try again" bumps an  counter); Today's "Added … kcal" banner is derived from the route params instead of copied into state (timer clears the params). The rest: typographic apostrophes/quotes in JSX text, an unused .
-- Checked, nothing to do: every controller has a ; no ; no Phase 0 leftovers; unused-looking exports are constants used in their own file.
+- Stale comments fixed (ExternalApiException, RateLimitFilter, ScanController meal docs, `Source.VOICE` marked unused since Phase 6); README first line no longer says voice.
+- PLAN rule "no hardcoded colors in screens": 13 color codes in 7 files moved to `theme.js` tokens (paperPlaceholder, paperLine, paperEmpty, dangerOnPaper, goalLine, backdrop).
+- Duplicated "Cancel" bars in the meal and describe screens replaced by `components/TopBar`.
+- **`expo lint` added** (ESLint 9 + eslint-config-expo, `npm run lint`, Jest globals for the tests): 11 findings fixed, now 0. Two were real React issues (`react-hooks/set-state-in-effect`): the product screen now fetches with the React-docs pattern (state set only in promise callbacks, an `ignore` flag, "Try again" bumps an `attempt` counter); Today's "Added … kcal" banner is derived from the route params instead of copied into state (a timer clears the params). The rest: typographic apostrophes/quotes in JSX text, an unused `catch (e)`.
+- Checked, nothing to do: every controller has a `@WebMvcTest`; no `console.log`; no Phase 0 leftovers; unused-looking exports are constants used in their own file.
 - Checks: backend 155 tests, app 56 tests, lint 0, iOS bundle builds, expo-doctor 20/20.
 - Not changed (noted): app icon/splash are still the Expo template images (only visible in a store build, not in Expo Go).
-
+- Lesson (for me): never put backticks inside a double-quoted shell command; bash runs them. Doc edits go through a script file.
