@@ -23,6 +23,13 @@ export const colors = {
   protein: '#000000',
   carbs: '#6B6B6B',
   fat: '#C4C4C4',
+  // Details on white paper cards and chrome (PLAN: no color codes in screens).
+  paperPlaceholder: '#9A9A9A', // placeholder text on paper
+  paperLine: '#BDBDBD', // underline = "tap to correct this value"
+  paperEmpty: '#E4E4E4', // empty water dot, empty macro bar
+  dangerOnPaper: '#B3261E', // error text on paper (contrast > 4.5:1)
+  goalLine: '#5A5A5A', // dashed goal line in the week chart
+  backdrop: 'rgba(0,0,0,0.6)', // behind the info box
 };
 
 /** Gradient stops for the kcal card, by day status (see lib/format.js dayStatus). */

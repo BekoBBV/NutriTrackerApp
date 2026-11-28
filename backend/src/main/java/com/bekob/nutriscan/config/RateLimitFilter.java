@@ -18,7 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Simple per-IP rate limit for {@code /api/*}: at most N requests per minute and kind of request,
  * otherwise 429 with a Retry-After header (security review, 2026-11-27).
  *
- * <p>Why: the app key will be inside the app, so it can be extracted. Without a limit, one script
+ * <p>Why: the app key is inside the app (Phase 5), so it can be extracted. Without a limit, one script
  * could use the whole free AI quota in about a minute, or flood the database.
  *
  * <p>How: a "fixed window" counter per (IP, kind, minute) in memory. Simple and enough for one

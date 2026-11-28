@@ -45,7 +45,8 @@ public class ScanController {
 
     /**
      * Recognizes the foods on a meal photo: Cloudflare vision model (foods + estimated grams),
-     * then Cloudflare text model (USDA search terms). No calories: those come from
+     * then Cloudflare text model (USDA search terms, and which real USDA entry fits each food).
+     * No calories: those come from
      * {@code POST /api/nutrition/calculate} after the user confirms the list.
      *
      * <p>Request: multipart/form-data with a file part named {@code image}.

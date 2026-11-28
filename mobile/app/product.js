@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,21 +28,32 @@ export default function ProductScreen() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
 
-  const load = useCallback(async () => {
+  // `attempt` is bumped by "Try again"; the effect re-runs and fetches again.
+  const [attempt, setAttempt] = useState(0);
+
+  // Fetch pattern from the React docs: state is only set in the promise callbacks, never directly in
+  // the effect, and `ignore` drops a late answer if the screen closed or the barcode changed.
+  useEffect(() => {
+    let ignore = false;
+    api.getProduct(barcode)
+      .then((p) => {
+        if (ignore) return;
+        setProduct(p);
+        setForm({ name: p.name, ...per100ToForm(p.per100), amount: defaultAmount(p) });
+      })
+      .catch((e) => {
+        if (!ignore) setError(e);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [barcode, attempt]);
+
+  const retry = () => {
     setError(null);
     setProduct(null);
-    try {
-      const p = await api.getProduct(barcode);
-      setProduct(p);
-      setForm({ name: p.name, ...per100ToForm(p.per100), amount: defaultAmount(p) });
-    } catch (e) {
-      setError(e);
-    }
-  }, [barcode]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+    setAttempt((n) => n + 1);
+  };
 
   const photographLabel = async () => {
     try {
@@ -71,7 +82,7 @@ export default function ProductScreen() {
               <PillButton label="Scan again" variant="secondary" onPress={() => router.replace('/scan/barcode')} />
             </>
           ) : null}
-          {error && !notFound ? <ErrorBox error={error} onRetry={load} /> : null}
+          {error && !notFound ? <ErrorBox error={error} onRetry={retry} /> : null}
         </View>
       </View>
     );

@@ -136,7 +136,7 @@ export default function WeekScreen() {
             />
             <Tile value={String(chart.daysOver)} label={chart.daysOver === 1 ? 'day over goal' : 'days over goal'} />
           </View>
-          {error ? <Text style={[type.small, { color: colors.orange }]}>Couldn't refresh: {error.message}</Text> : null}
+          {error ? <Text style={[type.small, { color: colors.orange }]}>Couldn’t refresh: {error.message}</Text> : null}
         </>
       ) : null}
     </ScrollView>
@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   goalLine: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', gap: 4, overflow: 'hidden' },
-  dash: { width: 6, height: 1.5, backgroundColor: '#5A5A5A' },
+  dash: { width: 6, height: 1.5, backgroundColor: colors.goalLine },
   barSlot: { width: BAR_WIDTH + 12, height: CHART_HEIGHT, justifyContent: 'flex-end', alignItems: 'center' },
   bar: { width: BAR_WIDTH },
   letters: { flexDirection: 'row', justifyContent: 'space-between' },

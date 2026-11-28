@@ -4,7 +4,7 @@
 > Repo: https://github.com/BekoBBV/NutriTrackerApp · local folder `C:\Users\User\Desktop\NutriScanApp`
 
 ## Current status
-**Phase 7 — Barcode, search, water, calculated goal: ✅ done 2026-11-28.** **Next: Phase 8 (polish, README, submission)**, plan first. Phase 5 done 2026-11-28: **SUBMITTABLE LINE reached**, the app runs on the iPhone without the PC via EAS Update. Phase 4 done 2026-11-28: backend live at `https://nutriscan-api-bfjl.onrender.com` (Render Free + Neon Free, Frankfurt).
+**Phase 8 — Polish, README, submission: IN PROGRESS** (step 1 clean-up done; Berk: "start with 1"). Phase 7 done 2026-11-28. Phase 5 done 2026-11-28: **SUBMITTABLE LINE reached**, the app runs on the iPhone without the PC via EAS Update. Phase 4 done 2026-11-28: backend live at `https://nutriscan-api-bfjl.onrender.com` (Render Free + Neon Free, Frankfurt).
 
 **Start the app (Berk's terminal):** `cd mobile` → `npx.cmd expo start` → scan the QR with the iPhone camera (Expo Go). `mobile/.env` holds `EXPO_PUBLIC_API_URL` (Render URL) and `EXPO_PUBLIC_APP_KEY` (git-ignored). Tests: `npx jest` in `mobile/`.
 (Phase 2 was verified by Berk with Postman.)
@@ -25,7 +25,7 @@ Phase 2 test photo: Berk's plate image (chicken, rice, zucchini, creamed spinach
 | 5 Expo app core (**submittable line**) | 3–4 days | ✅ done 2026-11-28 |
 | 6 ~~Voice~~ Text description (Berk, 2026-11-28) | ½ day | ✅ done 2026-11-28 |
 | 7 Barcode, water, goal | 2 days | ✅ done 2026-11-28 |
-| 8 Polish + submission | 1–2 days | — |
+| 8 Polish + submission | 1–2 days | in progress |
 
 ## Phase 3 — what exists now
 **Database (Flyway V1, applied 2026-11-27):** `food_entry` (values stored already scaled to the amount eaten; CHECK constraints on source/meal/unit/≥0; index on `logged_at`), `user_profile` (exactly one row, id 1, goal 800–6000, default 2000), `flyway_schema_history`. Hibernate `ddl-auto=validate` passes.
@@ -316,4 +316,16 @@ iPhone (Expo Go, SDK 58) showed "hello from NutriScan backend" from the PC at `h
 
 **Checks:** backend **155 tests**, app **56 tests** (incl. TabBar component test), iOS bundle builds, expo-doctor 20/20. `check-deploy` on Render after 7c: **18/18** (V4 on Neon). EAS update `55fe7941-b6c0-489a-901b-3eb9514ad820` = **latest QR page for the defense:** https://expo.dev/accounts/beko26/projects/nutriscan/updates/55fe7941-b6c0-489a-901b-3eb9514ad820
 - **Berk's phone-only tests (mobile data, PC out of the loop):** 7a barcode + search, 7b water, 7c onboarding with the explained goal: all work.
+
+## Phase 8 — Polish, README, submission (IN PROGRESS)
+Plan presented 2026-11-28 (clean-up, README with Bulgarian requirements map, defense cheat sheet, secret scan, submission folder, Berk's screenshots + recording). Berk: start with step 1 only. Open questions for Berk: the original Bulgarian text of assignment B; how the work is submitted (ZIP / GitHub link; same for A and B?).
+
+**Step 1, clean-up (2026-11-28):**
+- Stale comments fixed (ExternalApiException, RateLimitFilter, ScanController meal docs,  marked unused since Phase 6); README first line no longer says voice.
+- PLAN rule "no hardcoded colors in screens": 13 color codes in 7 files moved to  tokens (paperPlaceholder, paperLine, paperEmpty, dangerOnPaper, goalLine, backdrop).
+- Duplicated "Cancel" bars in the meal and describe screens replaced by .
+- ** added** (ESLint 9 + eslint-config-expo, , Jest globals for tests): 11 findings fixed, now 0. Two were real React issues (): the product screen now fetches with the React-docs pattern (state set only in promise callbacks,  flag, "Try again" bumps an  counter); Today's "Added … kcal" banner is derived from the route params instead of copied into state (timer clears the params). The rest: typographic apostrophes/quotes in JSX text, an unused .
+- Checked, nothing to do: every controller has a ; no ; no Phase 0 leftovers; unused-looking exports are constants used in their own file.
+- Checks: backend 155 tests, app 56 tests, lint 0, iOS bundle builds, expo-doctor 20/20.
+- Not changed (noted): app icon/splash are still the Expo template images (only visible in a store build, not in Expo Go).
 

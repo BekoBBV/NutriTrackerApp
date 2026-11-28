@@ -18,6 +18,7 @@ import Chip from '../../components/Chip';
 import InfoButton from '../../components/InfoButton';
 import PillButton from '../../components/PillButton';
 import { ErrorBox, Loading } from '../../components/ScreenState';
+import TopBar from '../../components/TopBar';
 import { colors, radius, space, TOUCH, type } from '../../theme';
 import { formatGrams, formatKcal, mealForTime, mealLabel, MEALS } from '../../lib/format';
 import { blankItem, firstProblem, itemsFromScan, MAX_ITEMS, toCalculateItems, toLogEntries } from '../../lib/meal';
@@ -177,7 +178,7 @@ export default function MealResultScreen() {
       >
         <TopBar
           onCancel={() => router.back()}
-          info={
+          right={
             <InfoButton
               title={fromText ? 'How your description was read' : 'How this meal was read'}
               lines={[
@@ -281,7 +282,7 @@ export default function MealResultScreen() {
         {notFound.length ? (
           <Text style={[type.small, { color: colors.orange }]}>
             ● {notFound.map((it) => it.name).join(', ')} {notFound.length === 1 ? 'was' : 'were'} not found and
-            won't be added. Rename or remove {notFound.length === 1 ? 'it' : 'them'}.
+            won’t be added. Rename or remove {notFound.length === 1 ? 'it' : 'them'}.
           </Text>
         ) : null}
 
@@ -328,23 +329,9 @@ function Macro({ label, grams }) {
   );
 }
 
-function TopBar({ onCancel, info }) {
-  return (
-    <View style={styles.topBar}>
-      <Pressable onPress={onCancel} accessibilityRole="button" hitSlop={8} style={styles.cancel}>
-        <Feather name="chevron-left" size={20} color={colors.muted} />
-        <Text style={[type.body, { color: colors.muted }]}>Cancel</Text>
-      </Pressable>
-      {info}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { paddingHorizontal: space.l, paddingBottom: space.xl, gap: space.m },
-  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: TOUCH },
-  cancel: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: TOUCH },
   waiting: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.l, padding: space.xl },
   photo: { width: 200, height: 200, borderRadius: radius.label, opacity: 0.9 },
   quote: { color: colors.text, textAlign: 'center', fontSize: 20 },

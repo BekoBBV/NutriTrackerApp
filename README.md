@@ -1,6 +1,6 @@
 # NutriScan
 
-A mobile app that tracks calories and macros from **nutrition label photos, meal photos and voice**, using **Cloudflare Workers AI** for recognition and **USDA FoodData Central** / the label itself for the numbers. The AI never invents calories.
+A mobile app that tracks calories and macros from **nutrition label photos, meal photos, typed descriptions and barcodes**, using **Cloudflare Workers AI** for recognition and **USDA FoodData Central** / the label itself for the numbers. The AI never invents calories.
 
 > **One app for two assignments.** This project is submitted for **both** course assignments (A: external API integration with ≥ 2 Cloudflare models; B: AI-integrated app). The full requirements map follows in Phase 8.
 

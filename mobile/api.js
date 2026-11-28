@@ -41,7 +41,7 @@ async function request(path, { method = 'GET', body, timeout = TIMEOUTS.read } =
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     });
-  } catch (e) {
+  } catch {
     throw controller.signal.aborted ? timeoutError() : offlineError();
   } finally {
     clearTimeout(timer);

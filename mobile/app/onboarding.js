@@ -154,7 +154,7 @@ export default function OnboardingScreen() {
             <Text style={[type.bodyStrong, { color: colors.ink, textAlign: 'center' }]}>kcal a day</Text>
           </View>
           <View style={styles.paper}>
-            <Text style={[type.smallStrong, { color: colors.ink }]}>How it's calculated</Text>
+            <Text style={[type.smallStrong, { color: colors.ink }]}>How it’s calculated</Text>
             {result.calculation.steps.map((line) => (
               <Text key={line} style={[type.small, { color: colors.ink }]}>
                 {line}

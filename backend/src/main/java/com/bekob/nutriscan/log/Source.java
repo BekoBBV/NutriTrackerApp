@@ -7,6 +7,10 @@ package com.bekob.nutriscan.log;
 public enum Source {
     LABEL(true),
     MEAL_PHOTO(false),
+    /**
+     * Not used: voice input was replaced by TEXT (Berk's decision, Phase 6). Kept because the
+     * database still allows it; removing it would need a migration and change nothing.
+     */
     VOICE(false),
     BARCODE(true),
     MANUAL(true),
@@ -21,8 +25,8 @@ public enum Source {
 
     /**
      * Verified = the AMOUNT is real, not guessed by AI. Label, barcode and manual entries use
-     * values from the label/USDA AND an amount the user set. Meal photo, text and voice also use USDA
-     * values, but their grams were estimated by AI, so their kcal count as "estimated".
+     * values from the label, Open Food Facts or USDA AND an amount the user set. Meal photo and text
+     * also use USDA values, but their grams were estimated by AI, so their kcal count as "estimated".
      * (Berk's decision, Phase 3.)
      */
     public boolean verified() {

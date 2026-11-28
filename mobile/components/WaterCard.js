@@ -51,7 +51,7 @@ export default function WaterCard({ water, onAdd, onUndo }) {
 
       <View style={styles.dots} accessible accessibilityLabel={`${dots.filter(Boolean).length} of ${dots.length} glasses`}>
         {dots.map((full, i) => (
-          <View key={i} style={[styles.dot, { backgroundColor: full ? colors.ink : '#E3E3E3' }]} />
+          <View key={i} style={[styles.dot, { backgroundColor: full ? colors.ink : colors.paperEmpty }]} />
         ))}
       </View>
 

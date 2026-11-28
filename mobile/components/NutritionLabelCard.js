@@ -22,7 +22,7 @@ export default function NutritionLabelCard({ form, onChange, unit, onToggleUnit,
         onChangeText={editable ? set('name') : undefined}
         editable={editable}
         placeholder="Product name"
-        placeholderTextColor="#9A9A9A"
+        placeholderTextColor={colors.paperPlaceholder}
         style={[type.figure, styles.name]}
         maxLength={200}
         multiline={!editable}
@@ -50,7 +50,7 @@ export default function NutritionLabelCard({ form, onChange, unit, onToggleUnit,
             editable={editable}
             keyboardType="decimal-pad"
             placeholder="–"
-            placeholderTextColor="#9A9A9A"
+            placeholderTextColor={colors.paperPlaceholder}
             style={[type.figure, styles.valueInput, !editable && styles.readOnly]}
             accessibilityLabel={`Energy in kcal per 100 ${unit}`}
           />
@@ -70,7 +70,7 @@ export default function NutritionLabelCard({ form, onChange, unit, onToggleUnit,
               editable={editable}
               keyboardType="decimal-pad"
               placeholder="–"
-              placeholderTextColor="#9A9A9A"
+              placeholderTextColor={colors.paperPlaceholder}
               style={[type.smallStrong, styles.smallInput, !editable && styles.readOnly]}
               accessibilityLabel={`${r.label} in grams per 100 ${unit}`}
             />
@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
   lastRow: { borderBottomWidth: 8 },
   valueBox: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
   // Light underline = "you can tap and correct this".
-  valueInput: { color: colors.ink, padding: 0, minWidth: 60, textAlign: 'right', borderBottomWidth: 2, borderBottomColor: '#BDBDBD' },
-  smallInput: { color: colors.ink, padding: 0, minWidth: 44, textAlign: 'right', borderBottomWidth: 2, borderBottomColor: '#BDBDBD' },
+  valueInput: { color: colors.ink, padding: 0, minWidth: 60, textAlign: 'right', borderBottomWidth: 2, borderBottomColor: colors.paperLine },
+  smallInput: { color: colors.ink, padding: 0, minWidth: 44, textAlign: 'right', borderBottomWidth: 2, borderBottomColor: colors.paperLine },
   readOnly: { borderBottomWidth: 0 },
 });

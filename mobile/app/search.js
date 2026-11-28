@@ -128,7 +128,7 @@ export default function SearchScreen() {
           contentContainerStyle={{ paddingHorizontal: space.l, paddingBottom: insets.bottom + space.l }}
           ListEmptyComponent={
             <Text style={[type.small, { color: colors.muted, paddingVertical: space.l }]}>
-              Nothing found. Try a simpler word, e.g. "rice" instead of "jasmine rice bowl".
+              Nothing found. Try a simpler word, e.g. “rice” instead of “jasmine rice bowl”.
             </Text>
           }
           renderItem={({ item, index }) => (

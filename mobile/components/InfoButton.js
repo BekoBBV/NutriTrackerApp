@@ -38,6 +38,6 @@ export default function InfoButton({ title, lines, color = colors.muted }) {
 
 const styles = StyleSheet.create({
   button: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: space.xl },
+  backdrop: { flex: 1, backgroundColor: colors.backdrop, justifyContent: 'center', padding: space.xl },
   sheet: { backgroundColor: colors.paper, borderRadius: radius.label, padding: space.l + 4, gap: space.s },
 });

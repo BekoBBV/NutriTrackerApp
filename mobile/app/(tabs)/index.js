@@ -35,7 +35,14 @@ export default function TodayScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedMeal, setSelectedMeal] = useState(null);
-  const [banner, setBanner] = useState(null);
+  // Which "added" navigation we already reacted to (React's "adjust state while rendering" pattern).
+  const addedKey = added ? `${added}|${addedMeal ?? ''}` : null;
+  const [seenAddedKey, setSeenAddedKey] = useState(null);
+  if (addedKey !== seenAddedKey) {
+    setSeenAddedKey(addedKey);
+    if (addedKey && addedMeal) setSelectedMeal(addedMeal); // show the meal the food went into
+  }
+  const banner = added ? `Added ${added} kcal to ${mealLabel(addedMeal).toLowerCase()}` : null;
   const [water, setWater] = useState(null);
   const [waterError, setWaterError] = useState(null);
 
@@ -91,20 +98,12 @@ export default function TodayScreen() {
     }, [status]),
   );
 
-  // "Added 44 kcal to lunch": shown once after a result screen sends us back here.
+  // "Added 44 kcal to lunch" disappears after 3 s by clearing the params it is derived from.
   useEffect(() => {
     if (!added) return;
-    setBanner(`Added ${added} kcal to ${mealLabel(addedMeal).toLowerCase()}`);
-    if (addedMeal) setSelectedMeal(addedMeal);
-    router.setParams({ added: undefined, meal: undefined });
-  }, [added, addedMeal]);
-
-  // Separate effect: clearing the params above re-runs the first one, which must not cancel this timer.
-  useEffect(() => {
-    if (!banner) return;
-    const t = setTimeout(() => setBanner(null), 3000);
+    const t = setTimeout(() => router.setParams({ added: undefined, meal: undefined }), 3000);
     return () => clearTimeout(t);
-  }, [banner]);
+  }, [added]);
 
   const meals = useMemo(() => {
     const byType = Object.fromEntries((day?.meals ?? []).map((m) => [m.mealType, m]));
@@ -203,7 +202,7 @@ export default function TodayScreen() {
               }}
             />
           ) : waterError ? (
-            <Text style={[type.small, styles.staleNote]}>Water couldn't load: {waterError.message}</Text>
+            <Text style={[type.small, styles.staleNote]}>Water couldn’t load: {waterError.message}</Text>
           ) : null}
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
@@ -226,7 +225,7 @@ export default function TodayScreen() {
               </Text>
             )}
           </View>
-          {error ? <Text style={[type.small, styles.staleNote]}>Couldn't refresh: {error.message}</Text> : null}
+          {error ? <Text style={[type.small, styles.staleNote]}>Couldn’t refresh: {error.message}</Text> : null}
         </>
       ) : null}
     </ScrollView>
@@ -260,7 +259,7 @@ function Macros({ totals }) {
         {sum > 0 ? (
           parts.map((p) => <View key={p.key} style={{ flex: p.kcal / sum, backgroundColor: p.color }} />)
         ) : (
-          <View style={{ flex: 1, backgroundColor: '#E6E6E6' }} />
+          <View style={{ flex: 1, backgroundColor: colors.paperEmpty }} />
         )}
       </View>
     </View>

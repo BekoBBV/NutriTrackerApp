@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Feather } from '@expo/vector-icons';
 import PillButton from '../components/PillButton';
-import { colors, radius, space, TOUCH, type } from '../theme';
+import TopBar from '../components/TopBar';
+import { colors, radius, space, type } from '../theme';
 import { cleanDescription, MAX_DESCRIPTION } from '../lib/meal';
 
 /**
@@ -24,10 +24,7 @@ export default function DescribeScreen() {
   return (
     <KeyboardAvoidingView behavior="padding" style={[styles.screen, { paddingTop: insets.top + space.s }]}>
       <View style={styles.topBar}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" hitSlop={8} style={styles.cancel}>
-          <Feather name="chevron-left" size={20} color={colors.muted} />
-          <Text style={[type.body, { color: colors.muted }]}>Cancel</Text>
-        </Pressable>
+        <TopBar onCancel={() => router.back()} />
       </View>
 
       <View style={styles.body}>
@@ -41,7 +38,7 @@ export default function DescribeScreen() {
             value={text}
             onChangeText={setText}
             placeholder="two eggs, a slice of toast and a banana"
-            placeholderTextColor="#9A9A9A"
+            placeholderTextColor={colors.paperPlaceholder}
             multiline
             autoFocus
             maxLength={MAX_DESCRIPTION}
@@ -63,8 +60,7 @@ export default function DescribeScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  topBar: { paddingHorizontal: space.l, minHeight: TOUCH, justifyContent: 'center' },
-  cancel: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: TOUCH },
+  topBar: { paddingHorizontal: space.l },
   body: { flex: 1, paddingHorizontal: space.l, gap: space.m },
   paper: { backgroundColor: colors.paper, borderRadius: radius.card, padding: space.l + 2, marginTop: space.s },
   input: { minHeight: 140, fontSize: 22, fontWeight: '700', color: colors.ink, textAlignVertical: 'top', padding: 0 },

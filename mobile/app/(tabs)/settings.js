@@ -129,7 +129,7 @@ export default function SettingsScreen() {
                 />
                 <Text style={[type.bodyStrong, { color: colors.ink }]}>kcal</Text>
               </View>
-              <Text style={[type.small, { color: goalValid ? colors.paperMuted : '#B3261E' }]}>
+              <Text style={[type.small, { color: goalValid ? colors.paperMuted : colors.dangerOnPaper }]}>
                 {!goalValid
                   ? 'Enter a goal between 800 and 6,000 kcal'
                   : calc
@@ -156,12 +156,12 @@ export default function SettingsScreen() {
                 />
                 <Text style={[type.bodyStrong, { color: colors.ink }]}>ml</Text>
               </View>
-              <Text style={[type.small, { color: waterValid ? colors.paperMuted : '#B3261E' }]}>
+              <Text style={[type.small, { color: waterValid ? colors.paperMuted : colors.dangerOnPaper }]}>
                 {waterValid ? 'Between 500 and 6,000 ml a day' : 'Enter a water goal between 500 and 6,000 ml'}
               </Text>
               <PillButton label="Save goals" onPress={save} busy={saving} disabled={!changed} style={styles.save} />
               {saveMessage ? (
-                <Text style={[type.smallStrong, { color: saveMessage.ok ? colors.ink : '#B3261E' }]}>
+                <Text style={[type.smallStrong, { color: saveMessage.ok ? colors.ink : colors.dangerOnPaper }]}>
                   {saveMessage.text}
                 </Text>
               ) : null}
