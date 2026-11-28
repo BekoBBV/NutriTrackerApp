@@ -219,4 +219,4 @@ iPhone (Expo Go, SDK 58) showed "hello from NutriScan backend" from the PC at `h
 - **Cold start: 58.3 s** (first `/api/health` after 18 min without traffic, measured 2026-11-28 14:21); the next request took 0.07 s. `/api/health` touches no database, so waking Render does not wake Neon; Neon's own wake-up (~1 s) comes with the first real request.
 - **Phase 5 consequences:** first request of a session can take ~1 min -> the app checks `/api/health` on start and shows "Waking up the server (up to a minute)…"; fetch timeouts must cover cold start + worst-case scan.
 - `EXPO_PUBLIC_API_URL=https://nutriscan-api-bfjl.onrender.com` set as EAS env var (preview, development, production; plaintext, not a secret). The next `eas update` will contain it.
-- Keep-awake pinger: decision pending (Berk), see Decisions once made.
+- **Berk (2026-11-28): no keep-awake pinger.** A sleeping server is the free plan's normal behavior; a pinger would use almost all 750 free Render hours a month and need another account. Before the defense or a demo: open the app ~1 minute early so the server is awake. (Fallback if ever needed: cron-job.org on `/api/health` only during defense week.)
