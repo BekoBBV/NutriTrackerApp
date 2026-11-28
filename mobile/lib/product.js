@@ -30,7 +30,7 @@ export function productEntry(product, form, { mealType, amount }) {
 /** POST /api/log body for a food picked in the manual USDA search. */
 export function manualEntry(food, { mealType, amount }) {
   return {
-    name: food.description,
+    name: food.description.slice(0, 200), // LogEntryRequest @Size(max = 200)
     brand: null,
     barcode: null,
     source: 'MANUAL',

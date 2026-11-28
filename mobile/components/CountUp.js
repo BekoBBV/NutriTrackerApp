@@ -11,27 +11,31 @@ const easeOut = (t) => 1 - Math.pow(1 - t, 3);
  */
 export default function CountUp({ value, format, style, ...textProps }) {
   const [shown, setShown] = useState(value);
-  const from = useRef(value);
+  // The number currently on screen. A new value that arrives mid-animation continues from here,
+  // instead of jumping to the old target first (code review, Phase 8).
+  const shownRef = useRef(value);
   const frame = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
-    const start = from.current;
-    if (start === value) return undefined;
+    const show = (v) => {
+      shownRef.current = v;
+      setShown(v);
+    };
 
     AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
       if (cancelled) return;
-      if (reduce || start == null) {
-        from.current = value;
-        setShown(value);
+      const start = shownRef.current;
+      if (reduce || start == null || start === value) {
+        show(value);
         return;
       }
       const began = Date.now();
       const tick = () => {
+        if (cancelled) return;
         const t = Math.min(1, (Date.now() - began) / DURATION_MS);
-        setShown(start + (value - start) * easeOut(t));
+        show(start + (value - start) * easeOut(t));
         if (t < 1) frame.current = requestAnimationFrame(tick);
-        else from.current = value;
       };
       frame.current = requestAnimationFrame(tick);
     });
@@ -39,7 +43,6 @@ export default function CountUp({ value, format, style, ...textProps }) {
     return () => {
       cancelled = true;
       if (frame.current) cancelAnimationFrame(frame.current);
-      from.current = value; // a new value mid-animation continues from the target, not from 0
     };
   }, [value]);
 

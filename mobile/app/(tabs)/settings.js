@@ -83,7 +83,7 @@ export default function SettingsScreen() {
     }
   };
 
-  const useCalculated = async () => {
+  const applyCalculatedGoal = async () => {
     setSaving(true);
     setSaveMessage(null);
     try {
@@ -139,7 +139,7 @@ export default function SettingsScreen() {
                     : 'Between 800 and 6,000 kcal a day'}
               </Text>
               {calc && profile.goalOverridden ? (
-                <PillButton label="Use calculated goal" variant="secondary" onPress={useCalculated} busy={saving} style={styles.save} />
+                <PillButton label="Use calculated goal" variant="secondary" onPress={applyCalculatedGoal} busy={saving} style={styles.save} />
               ) : null}
               <Text style={[type.smallStrong, { color: colors.ink, marginTop: space.m }]}>Water goal</Text>
               <View style={styles.goalRow}>

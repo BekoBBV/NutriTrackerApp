@@ -22,6 +22,9 @@ public class UserProfile {
     /** Always 1: a CHECK constraint in V1 forbids any other row. */
     static final short THE_ID = 1;
 
+    /** The column default in V3. */
+    static final int DEFAULT_WATER_GOAL_ML = 2000;
+
     @Id
     private Short id;
 
@@ -70,7 +73,7 @@ public class UserProfile {
     UserProfile(int dailyKcalGoal) {
         this.id = THE_ID;
         this.dailyKcalGoal = dailyKcalGoal;
-        this.dailyWaterGoalMl = 2000;
+        this.dailyWaterGoalMl = DEFAULT_WATER_GOAL_ML;
     }
 
     /** All six body values are known, so the goal can be calculated. */

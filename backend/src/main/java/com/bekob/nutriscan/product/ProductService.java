@@ -1,5 +1,6 @@
 package com.bekob.nutriscan.product;
 
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -8,6 +9,8 @@ import org.springframework.stereotype.Service;
 
 import com.bekob.nutriscan.common.BadInputException;
 import com.bekob.nutriscan.common.NotFoundException;
+import com.bekob.nutriscan.common.ServerBusyException;
+import com.bekob.nutriscan.config.LimitsProperties;
 import com.bekob.nutriscan.nutrition.Per100;
 
 import tools.jackson.databind.JsonNode;
@@ -22,14 +25,21 @@ public class ProductService {
     private static final double MAX_AMOUNT = 5000; // LogEntryRequest @DecimalMax("5000")
 
     private final OpenFoodFactsClient client;
+    private final LookupBudget budget;
 
-    public ProductService(OpenFoodFactsClient client) {
+    public ProductService(OpenFoodFactsClient client, LimitsProperties limits, Clock clock) {
         this.client = client;
+        // The same number as the per-IP limit, but counted for all clients together.
+        this.budget = new LookupBudget(limits.productLookupsPerMinute(), clock);
     }
 
     public ProductDto lookup(String barcode) {
         if (barcode == null || !BARCODE.matcher(barcode).matches()) {
             throw new BadInputException("A barcode has 8 to 14 digits.");
+        }
+        if (!budget.tryUse()) {
+            throw new ServerBusyException("Too many barcode lookups this minute (Open Food Facts allows only a few). "
+                    + "Try again in a minute.");
         }
         JsonNode product = client.findProduct(barcode).orElseThrow(() ->
                 new NotFoundException("This product isn't in Open Food Facts. Photograph the label instead."));

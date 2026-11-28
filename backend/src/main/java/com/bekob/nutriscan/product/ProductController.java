@@ -7,8 +7,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Packaged products by barcode (Phase 7). Source: Open Food Facts; no AI involved.
- * Own rate limit (10 per minute), because Open Food Facts allows 15 product reads per minute per IP
- * and all our lookups come from the one server.
+ * Own limits (10 per minute per client AND 10 per minute for the whole server, see {@code LookupBudget}),
+ * because Open Food Facts allows 15 product reads per minute per IP and all our lookups come from the one server.
  */
 @RestController
 @RequestMapping("/api/products")

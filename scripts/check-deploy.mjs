@@ -95,11 +95,14 @@ check("typed description", described.status === 200 && dItems.length >= 2 && des
     && !described.json?.models?.vision,
   `${described.status} in ${described.seconds}s, ${dItems.map((i) => `${i.detectedName} ${i.estimatedGrams} g`).join(", ")}`);
 
-// 6. Barcode (Open Food Facts, Phase 7): Red Bull is listed with a kcal typo (463 instead of 46);
-//    the backend must keep the listed value and suggest the one kJ and macros agree on.
+// 6. Barcode (Open Food Facts, Phase 7). Red Bull was listed with a kcal typo (463 instead of 46).
+//    Live community data can be corrected any day, so either outcome must give ~46 kcal per 100 ml:
+//    still wrong -> the backend suggests ~46.4; corrected -> the listed value itself is ~46.
+//    (The exact typo case is covered by ProductServiceTest with the saved real answer.)
 const product = await call("GET", "/api/products/90162602");
-check("barcode product", product.status === 200 && product.json?.per100Unit === "ml"
-    && Math.abs((product.json?.suggestedKcal ?? 0) - 46.4) < 0.5,
+const listedKcal = product.json?.per100?.kcal ?? 0;
+const usableKcal = product.json?.suggestedKcal ?? listedKcal;
+check("barcode product", product.status === 200 && product.json?.per100Unit === "ml" && Math.abs(usableKcal - 46) < 3,
   `${product.status} in ${product.seconds}s, ${product.json?.name}, listed ${product.json?.per100?.kcal} kcal, suggested ${product.json?.suggestedKcal}`);
 const unknown = await call("GET", "/api/products/0000000000017");
 check("unknown barcode = 404", unknown.status === 404 && unknown.json?.error === "NOT_FOUND", String(unknown.status));

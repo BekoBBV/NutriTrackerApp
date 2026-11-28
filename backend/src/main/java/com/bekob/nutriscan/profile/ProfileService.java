@@ -54,7 +54,8 @@ public class ProfileService {
 
     /**
      * Body data from onboarding or Settings. The kcal goal follows the calculation unless the user
-     * set their own; the water goal is suggested once, at the first onboarding, and is theirs after that.
+     * set their own. The water goal is suggested once, at the first onboarding, and only if it is still the
+     * default: a water goal chosen in Settings before onboarding is kept (code review, Phase 8).
      */
     @Transactional
     public ProfileDto saveBody(ProfileDto.Body b) {
@@ -66,7 +67,7 @@ public class ProfileService {
         if (!p.isGoalOverridden()) {
             p.setDailyKcalGoal(result.suggestedKcal());
         }
-        if (firstTime) {
+        if (firstTime && p.getDailyWaterGoalMl() == UserProfile.DEFAULT_WATER_GOAL_ML) {
             p.setDailyWaterGoalMl(result.suggestedWaterMl());
         }
         return toDto(p);

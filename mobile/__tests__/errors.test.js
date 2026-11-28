@@ -16,6 +16,14 @@ describe('errorFromResponse', () => {
     expect(e.retryAfterSeconds).toBe(5);
   });
 
+  it('keeps the backend sentence that names the failing service', () => {
+    const e = errorFromResponse(502, { error: 'EXTERNAL_API_ERROR', message: 'Open Food Facts is busy right now. Try again in a minute.' });
+    expect(e.kind).toBe('external');
+    expect(e.message).toBe('Open Food Facts is busy right now. Try again in a minute.');
+    expect(e.retryable).toBe(true);
+    expect(errorFromResponse(502, { error: 'EXTERNAL_API_ERROR' }).message).toContain('outside service');
+  });
+
   it('names the wait for the rate limit', () => {
     const e = errorFromResponse(429, { error: 'TOO_MANY_REQUESTS' }, '42');
     expect(e.message).toContain('Wait 42 seconds');

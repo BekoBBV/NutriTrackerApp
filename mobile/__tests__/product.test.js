@@ -78,6 +78,11 @@ describe('per100 form', () => {
 });
 
 describe('manual USDA entry', () => {
+  it('cuts a very long USDA description to the 200-character name limit', () => {
+    const food = { fdcId: 1, description: 'x'.repeat(250), dataType: 'Survey (FNDDS)', per100: { kcal: 100 } };
+    expect(manualEntry(food, { mealType: 'LUNCH', amount: 100 }).name).toHaveLength(200);
+  });
+
   it('logs a MANUAL entry with the USDA id and values', () => {
     const food = { fdcId: 173904, description: 'Cereals, oats, dry', dataType: 'SR Legacy', per100: { kcal: 379 } };
     expect(manualEntry(food, { mealType: 'BREAKFAST', amount: 40 })).toMatchObject({

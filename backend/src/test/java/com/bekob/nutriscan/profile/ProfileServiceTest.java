@@ -43,6 +43,17 @@ class ProfileServiceTest {
     }
 
     @Test
+    void aWaterGoalChosenBeforeOnboardingIsKept() {
+        // Code review: Settings could set the water goal (7b) before onboarding existed (7c).
+        service.updateGoals(new ProfileDto.Goals(2000, 3000));
+
+        ProfileDto dto = service.saveBody(BERK_LIKE);
+
+        assertThat(dto.dailyWaterGoalMl()).isEqualTo(3000);
+        assertThat(dto.calculation().suggestedWaterMl()).isEqualTo(2500); // still shown in the explanation
+    }
+
+    @Test
     void anOwnGoalSurvivesNewBodyData() {
         service.saveBody(BERK_LIKE);
         service.updateGoals(new ProfileDto.Goals(2400, 3000)); // typed by the user

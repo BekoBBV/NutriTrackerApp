@@ -68,17 +68,21 @@ export default function TodayScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    if (onboardingChecked) return;
-    onboardingChecked = true;
-    api.getProfile()
-      .then((p) => {
-        if (!p.onboardingDone) router.push('/onboarding');
-      })
-      .catch(() => {
-        onboardingChecked = false; // e.g. server asleep: try again next time Today mounts
-      });
-  }, []);
+  // On focus (not only on mount): the Today tab stays mounted, so after a failed request the check
+  // must be able to run again when the user comes back to Today (code review, Phase 8).
+  useFocusEffect(
+    useCallback(() => {
+      if (onboardingChecked) return;
+      onboardingChecked = true;
+      api.getProfile()
+        .then((p) => {
+          if (!p.onboardingDone) router.push('/onboarding');
+        })
+        .catch(() => {
+          onboardingChecked = false; // e.g. server asleep: try again the next time Today is shown
+        });
+    }, []),
+  );
 
   // Reload every time the tab comes into view (PLAN: Today reloads with useFocusEffect).
   useFocusEffect(

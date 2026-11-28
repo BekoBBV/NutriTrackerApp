@@ -63,7 +63,8 @@ export function errorFromResponse(status, body, retryAfter) {
         { status, retryable: false },
       );
     case 'SERVER_BUSY':
-      return new ApiError('busy', 'The server is busy with other scans. Try again in a few seconds.', {
+      // The backend says what is busy (AI scans, or barcode lookups this minute).
+      return new ApiError('busy', serverMessage ?? 'The server is busy. Try again in a few seconds.', {
         status,
         retryAfterSeconds,
       });
@@ -91,9 +92,11 @@ export function errorFromResponse(status, body, retryAfter) {
         retryable: false,
       });
     case 'EXTERNAL_API_ERROR':
+      // The backend names the service ("Open Food Facts is busy right now…"); a fixed text blamed
+      // "the AI or USDA" even for Open Food Facts (code review, Phase 8).
       return new ApiError(
         'external',
-        'The AI or USDA service did not answer properly. Try again in a moment.',
+        serverMessage ?? 'An outside service did not answer properly. Try again in a moment.',
         { status },
       );
     default:

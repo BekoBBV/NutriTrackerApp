@@ -9,12 +9,19 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.InputStream;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
 import com.bekob.nutriscan.common.BadInputException;
 import com.bekob.nutriscan.common.NotFoundException;
+import com.bekob.nutriscan.common.ServerBusyException;
+import com.bekob.nutriscan.config.LimitsProperties;
+
+import org.springframework.util.unit.DataSize;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -23,7 +30,13 @@ class ProductServiceTest {
 
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
     private final OpenFoodFactsClient client = mock(OpenFoodFactsClient.class);
-    private final ProductService service = new ProductService(client);
+    private static final Clock FIXED = Clock.fixed(Instant.parse("2026-11-28T12:00:30Z"), ZoneOffset.UTC);
+    /** Budget of 2 lookups a minute for the whole server, to test the limit quickly. */
+    private static LimitsProperties limits(int productLookups) {
+        return new LimitsProperties(10, 20, 60, 120, productLookups, 2, DataSize.ofKilobytes(64));
+    }
+
+    private final ProductService service = new ProductService(client, limits(10), FIXED);
 
     private JsonNode redBull() throws Exception {
         try (InputStream in = getClass().getResourceAsStream("/openfoodfacts/product-90162602-red-bull.json")) {
@@ -64,6 +77,30 @@ class ProductServiceTest {
         assertThatThrownBy(() -> service.lookup("4000000000000"))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessageContaining("Photograph the label");
+    }
+
+    @Test
+    void theWholeServerSharesOneOpenFoodFactsBudget() {
+        // Code review: a per-client limit alone let several clients together exceed Open Food Facts' limit.
+        ProductService twoPerMinute = new ProductService(client, limits(2), FIXED);
+        when(client.findProduct("4000000000000")).thenReturn(Optional.empty());
+
+        for (int i = 0; i < 2; i++) {
+            assertThatThrownBy(() -> twoPerMinute.lookup("4000000000000")).isInstanceOf(NotFoundException.class);
+        }
+        assertThatThrownBy(() -> twoPerMinute.lookup("4000000000000"))
+                .isInstanceOf(ServerBusyException.class)
+                .hasMessageContaining("Try again in a minute");
+        verify(client, org.mockito.Mockito.times(2)).findProduct("4000000000000");
+    }
+
+    @Test
+    void invalidBarcodesDontUseTheBudget() {
+        ProductService onePerMinute = new ProductService(client, limits(1), FIXED);
+        when(client.findProduct("4000000000000")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> onePerMinute.lookup("abc")).isInstanceOf(BadInputException.class);
+        assertThatThrownBy(() -> onePerMinute.lookup("4000000000000")).isInstanceOf(NotFoundException.class);
     }
 
     @Test

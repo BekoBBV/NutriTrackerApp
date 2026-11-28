@@ -152,6 +152,11 @@ export default function OnboardingScreen() {
               accessibilityLabel="Daily kcal goal"
             />
             <Text style={[type.bodyStrong, { color: colors.ink, textAlign: 'center' }]}>kcal a day</Text>
+            {result.goalOverridden ? (
+              <Text style={[type.small, { color: colors.ink, textAlign: 'center' }]}>
+                Your own goal. Calculated: {formatKcal(result.calculation.suggestedKcal)} kcal
+              </Text>
+            ) : null}
           </View>
           <View style={styles.paper}>
             <Text style={[type.smallStrong, { color: colors.ink }]}>How it’s calculated</Text>
