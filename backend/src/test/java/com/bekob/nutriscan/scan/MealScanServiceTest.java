@@ -18,6 +18,7 @@ import com.bekob.nutriscan.common.BadInputException;
 import com.bekob.nutriscan.common.ExternalApiException;
 import com.bekob.nutriscan.nutrition.UsdaClient;
 import com.bekob.nutriscan.nutrition.UsdaFood;
+import com.bekob.nutriscan.nutrition.UsdaFoodMatcher;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -93,7 +94,8 @@ class MealScanServiceTest {
     }
 
     private MealScanService service(LabelScanServiceTest.FakeVision vision) {
-        return new MealScanService(vision, new MealReadingParser(JsonMapper.builder().build()), text, usda);
+        return new MealScanService(vision, new MealReadingParser(JsonMapper.builder().build()), text,
+                new UsdaFoodMatcher(text, usda));
     }
 
     @Test

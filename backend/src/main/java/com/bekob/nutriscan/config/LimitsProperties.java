@@ -13,7 +13,8 @@ import org.springframework.validation.annotation.Validated;
  * (security review, 2026-11-27). The numbers are generous for one real user.
  *
  * @param scansPerMinute        AI scans per client IP and minute (a meal scan costs ~35 of 10,000 daily neurons)
- * @param calculationsPerMinute /api/nutrition calls per IP and minute (each can make up to 20 USDA searches)
+ * @param calculationsPerMinute /api/nutrition calls per IP and minute (each can make up to 20 USDA searches and,
+ *                              for renamed foods, use AI for at most 5 of them)
  * @param writesPerMinute       other POST/PUT/DELETE per IP and minute (log entries, profile)
  * @param readsPerMinute        GET requests per IP and minute
  * @param productLookupsPerMinute barcode lookups per minute, counted per client IP AND for the whole server

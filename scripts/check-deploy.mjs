@@ -88,6 +88,13 @@ const calc = await call("POST", "/api/nutrition/calculate", {
 check("calculate", calc.status === 200 && calc.json?.totals?.kcal > 0,
   `${calc.status} in ${calc.seconds}s, total ${calc.json?.totals?.kcal} kcal`);
 
+// 4b. A renamed food (Phase 8 code review): matched with AI search term + AI pick, not the bare rule,
+//     which chose "Bananas, dehydrated, or banana powder" (346 kcal/100 g) for "banana". ~5 neurons.
+const renamed = await call("POST", "/api/nutrition/calculate", { body: { items: [{ name: "banana", grams: 100 }] } });
+const banana = renamed.json?.items?.[0];
+check("renamed food matched sensibly", renamed.status === 200 && banana?.found && banana.per100?.kcal < 150,
+  `${renamed.status} in ${renamed.seconds}s, ${banana?.usdaDescription} (${banana?.per100?.kcal} kcal/100 g)`);
+
 // 5. Typed description (Phase 6): text model only, same shape as the meal scan.
 const described = await call("POST", "/api/scan/text", { body: { text: "two eggs and a banana" } });
 const dItems = described.json?.items ?? [];
