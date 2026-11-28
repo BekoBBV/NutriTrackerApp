@@ -4,7 +4,7 @@
 > Repo: https://github.com/BekoBBV/NutriTrackerApp · local folder `C:\Users\User\Desktop\NutriScanApp`
 
 ## Current status
-**Phase 4 — Deploy: IN PROGRESS** (code done; waiting for Berk to create Neon + Render). Phase 3 done 2026-11-27.
+**Phase 4 — Deploy: ✅ done 2026-11-28.** Backend live at `https://nutriscan-api-bfjl.onrender.com` (Render Free + Neon Free, Frankfurt). **Next: Phase 5 (Expo app core)**, plan first.
 (Phase 2 was verified by Berk with Postman.)
 (Phase 1 was verified by Berk himself.)
 
@@ -19,7 +19,7 @@ Phase 2 test photo: Berk's plate image (chicken, rice, zucchini, creamed spinach
 | 1 Backend + label photo | 1–2 days | ✅ done 2026-11-27 |
 | 2 Meal photo + USDA + text LLM | 1–2 days | ✅ done 2026-11-27 |
 | 3 Food log backend | 1–2 days | ✅ done 2026-11-27 |
-| 4 Deploy backend | 1 day | in progress |
+| 4 Deploy backend | 1 day | ✅ done 2026-11-28 |
 | 5 Expo app core (**submittable line**) | 3–4 days | — |
 | 6 Voice | 1 day | — |
 | 7 Barcode, water, goal | 2 days | — |
@@ -182,7 +182,7 @@ iPhone (Expo Go, SDK 58) showed "hello from NutriScan backend" from the PC at `h
 - ~~Git LF/CRLF warnings~~ -> root `.gitattributes` (LF everywhere, CRLF for .cmd/.bat, images/jars binary), 2026-11-27.
 - Expo template files: `mobile/.claude/` (enabled an Expo Claude plugin) deleted, `mobile/AGENTS.md` (Expo tips) kept and committed (Berk, 2026-11-27).
 
-## Phase 4 — IN PROGRESS (waiting for Berk's Render + Neon setup)
+## Phase 4 — done 2026-11-28
 **Berk approved:** Render Free (web, Frankfurt, Docker) + Neon Free (Postgres, Frankfurt, permanent); `/api/health` open without key; measure the cold start first, decide about a keep-awake pinger afterwards; APP_KEY = random 32 chars (generated into `.env`).
 
 **Done (pushed):**
@@ -203,7 +203,7 @@ iPhone (Expo Go, SDK 58) showed "hello from NutriScan backend" from the PC at `h
 **Prepared while waiting for Berk (2026-11-27):**
 - `scripts/check-deploy.mjs <URL>`: health, 401 without/wrong key (incl. `/%61pi/log`), label scan, meal scan, calculate, log + day + delete of a test entry. Reads APP_KEY from `.env`, never prints it. ~45 neurons. Locally: all 10 checks pass (label 3.6 s, meal 8.9 s).
 - `render.yaml` Blueprint at the repo root: Render -> New -> Blueprint creates the service (Docker, Frankfurt, free, rootDir backend, health /api/health, deploys only when backend/** changes) and asks for the 7 secrets (`sync: false`). The manual form steps from chat still work too.
-- DEFENSE.md Phase 4 written (cold-start number still to add). The 4 Phase 3 test entries were deleted from the local DB.
+- DEFENSE.md Phase 4 written (cold-start number added 2026-11-28). The 4 Phase 3 test entries were deleted from the local DB.
 
 **Security review (2026-11-27, /engineering:code-review on backend/src/main): no critical issues. Fixed the 2 medium + log injection, all live-checked:**
 - Rate limit per client IP and minute (`RateLimitFilter`): scans 10, calculations 20, writes 60, reads 120 -> 429 + Retry-After. Client IP via `server.forward-headers-strategy=native` (Render proxy). `/api/health` never limited. Live: 120 reads OK, 121st -> 429; other X-Forwarded-For client -> 200.
@@ -213,4 +213,10 @@ iPhone (Expo Go, SDK 58) showed "hello from NutriScan backend" from the PC at `h
 - Found while live-checking: two constructors in CloudflareVisionProvider without `@Autowired` -> `java -jar` failed although all tests passed. Fixed; `StartupSmokeTest` now also builds the Cloudflare/USDA classes and was verified to fail on that mistake. Tests: **112**. check-deploy: all 10 pass.
 - Not changed (optional, for the README limitations): DB `sslmode=require` (channelBinding=require already blocks impersonation; verify-full possible), one DB role for Flyway + app, max-swallow-size 50 MB. Suggestion: turn on Dependabot alerts in the GitHub repo settings.
 
-**Left:** Berk creates Neon + Render (Blueprint or manual) -> `node scripts/check-deploy.mjs <URL>` -> measure the cold start after 15+ min idle (first line of the script = health time) -> write results here and in DEFENSE -> set `EXPO_PUBLIC_API_URL` as EAS env var -> commit + push.
+**Live (2026-11-28):**
+- Berk created Neon (project in Frankfurt, only Postgres; Neon Auth and Data API left off) and Render via the Blueprint; Berk entered the 7 values in the dashboard. Neon's "set up with an AI agent" prompt was NOT used (it targets Node apps and would rewire code / write secrets into `.env`). A first Neon project was deleted because its connection string (with password) was pasted into the chat; the new one's password never left Berk's PC and Render.
+- `node scripts/check-deploy.mjs https://nutriscan-api-bfjl.onrender.com`: **10/10 pass**. Health 0.2 s (awake), 401 without key / wrong key / `/%61pi/log`, label scan 3.9 s (17.6 kcal/100), meal scan 7.3 s (4 foods, 4 matched), calculate 1.8 s, log -> day -> delete on Neon (201/200/204). Flyway applied V1 on Neon at the first start.
+- **Cold start: 58.3 s** (first `/api/health` after 18 min without traffic, measured 2026-11-28 14:21); the next request took 0.07 s. `/api/health` touches no database, so waking Render does not wake Neon; Neon's own wake-up (~1 s) comes with the first real request.
+- **Phase 5 consequences:** first request of a session can take ~1 min -> the app checks `/api/health` on start and shows "Waking up the server (up to a minute)…"; fetch timeouts must cover cold start + worst-case scan.
+- `EXPO_PUBLIC_API_URL=https://nutriscan-api-bfjl.onrender.com` set as EAS env var (preview, development, production; plaintext, not a secret). The next `eas update` will contain it.
+- Keep-awake pinger: decision pending (Berk), see Decisions once made.

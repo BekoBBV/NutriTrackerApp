@@ -126,8 +126,11 @@ A: Neon's free plan pauses after 5 minutes without queries and has 100 compute-h
 **Q: How do you know the deployment works?**
 A: `node scripts/check-deploy.mjs <URL>` checks health, 401 without key (including the encoded-URL trick), label scan, meal scan, calculate and a database write/delete. I also added a startup smoke test after a config typo (`60s` instead of milliseconds) passed all unit tests but crashed the real start.
 
+**Q: How long is the cold start, and what does the user see?**
+A: Measured on the live server: after 18 minutes without traffic, the first request took 58 seconds; the next one 0.07 seconds. That is Render's free plan starting the container and the JVM. The app checks `/api/health` first and shows a "waking up the server" message instead of a frozen screen, and its timeouts are long enough for a cold start plus a slow scan. Health touches no database, so it costs nothing.
+
 **What I decided vs. what the AI wrote (Phase 4)**
-- I decided: Render + Neon (0 €), keep `/api/health` open, measure the cold start before deciding about a keep-awake pinger, keep the week chart simple (past days use the current goal).
+- I decided: Render + Neon (0 €), created both accounts and entered every secret myself (Neon: only Postgres, no Neon Auth / Data API), keep `/api/health` open, measure the cold start before deciding about a keep-awake pinger, keep the week chart simple (past days use the current goal).
 - The AI proposed and I accepted: Docker multi-stage build, the app-key filter design, pool settings for Neon, per-service timeouts, the Blueprint file.
 - The AI wrote: Dockerfile, render.yaml, AppKeyFilter/SecurityConfig, the check script and tests (98 total). The code review that found the URL bypass was run at my request.
 
