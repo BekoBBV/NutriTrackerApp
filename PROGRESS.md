@@ -4,7 +4,7 @@
 > Repo: https://github.com/BekoBBV/NutriTrackerApp · local folder `C:\Users\User\Desktop\NutriScanApp`
 
 ## Current status
-**Phase 5 — Expo app core: IN PROGRESS** (all screens built and tested by Berk on the iPhone via `npx expo start`, 2026-11-28; left: EAS update + phone-only test, see "Phase 5" at the end). Phase 4 done 2026-11-28: backend live at `https://nutriscan-api-bfjl.onrender.com` (Render Free + Neon Free, Frankfurt).
+**Phase 5 — Expo app core: ✅ done 2026-11-28. SUBMITTABLE LINE reached** (both assignments can be handed in). Runs on the iPhone without the PC via EAS Update. **Next: Phase 6 (Voice, Whisper)**, plan first; start with the iOS recording-format test. Phase 4 done 2026-11-28: backend live at `https://nutriscan-api-bfjl.onrender.com` (Render Free + Neon Free, Frankfurt).
 
 **Start the app (Berk's terminal):** `cd mobile` → `npx.cmd expo start` → scan the QR with the iPhone camera (Expo Go). `mobile/.env` holds `EXPO_PUBLIC_API_URL` (Render URL) and `EXPO_PUBLIC_APP_KEY` (git-ignored). Tests: `npx jest` in `mobile/`.
 (Phase 2 was verified by Berk with Postman.)
@@ -22,7 +22,7 @@ Phase 2 test photo: Berk's plate image (chicken, rice, zucchini, creamed spinach
 | 2 Meal photo + USDA + text LLM | 1–2 days | ✅ done 2026-11-27 |
 | 3 Food log backend | 1–2 days | ✅ done 2026-11-27 |
 | 4 Deploy backend | 1 day | ✅ done 2026-11-28 |
-| 5 Expo app core (**submittable line**) | 3–4 days | in progress |
+| 5 Expo app core (**submittable line**) | 3–4 days | ✅ done 2026-11-28 |
 | 6 Voice | 1 day | — |
 | 7 Barcode, water, goal | 2 days | — |
 | 8 Polish + submission | 1–2 days | — |
@@ -223,7 +223,7 @@ iPhone (Expo Go, SDK 58) showed "hello from NutriScan backend" from the PC at `h
 - `EXPO_PUBLIC_API_URL=https://nutriscan-api-bfjl.onrender.com` set as EAS env var (preview, development, production; plaintext, not a secret). The next `eas update` will contain it.
 - **Berk (2026-11-28): no keep-awake pinger.** A sleeping server is the free plan's normal behavior; a pinger would use almost all 750 free Render hours a month and need another account. Before the defense or a demo: open the app ~1 minute early so the server is awake. (Fallback if ever needed: cron-job.org on `/api/health` only during defense week.)
 
-## Phase 5 — IN PROGRESS (app built; EAS update + phone-only test left)
+## Phase 5 — done 2026-11-28
 **Berk approved (2026-11-28):** the Phase 5 plan; **design v2.1** (after 3 mockup rounds with his reference photos: Apple Fitness/Health, Cubee, Happai); model info **behind an ⓘ** on both result screens instead of a visible line (Berk's choice; at the defense: tap ⓘ); developing directly against the Render backend.
 
 **Design v2.1 (tokens in `mobile/theme.js`):** true black background; three surface types with one job each: **status color** = how today is going (the big kcal card: lime within goal, yellow from 90 %, orange over; gray when empty), **white paper** = facts (macros, week tiles, the scanned label), **dark** = lists. Lime elsewhere only marks the main action (+, Add). iPhone system font, heavy weights only for numbers. Signature: the **day timeline** (ticks at the bottom of the kcal card, one per logged food at its time; rows show the same time). Label result is drawn **like a printed nutrition label**. One motion: the kcal number counts up after Add (off with Reduce Motion).
@@ -260,4 +260,10 @@ iPhone (Expo Go, SDK 58) showed "hello from NutriScan backend" from the PC at `h
 - **Bug found by Berk's test:** Week and Settings did not open. Cause: the custom tab bar used a `navigation` prop that expo-router SDK 58 does not pass (it passes `emitter` + `navigateToTab`, see `BottomTabView.js`). Fixed; `__tests__/TabBar.test.js` added and verified to fail on the old code (3 of 4 tests).
 - Known limit: a renamed food is matched by the backend's simple rule (e.g. "Brown rice" -> "Beans and brown rice"); the match is visible before adding. Possible later fix: let Mistral pick for renamed foods too (costs AI quota).
 
-**Left:** Berk sets `EXPO_PUBLIC_APP_KEY` as an EAS env var (sensitive) -> `eas update --branch preview --environment preview` -> phone-only test (PC off, mobile data) -> first screenshots (submittable line) -> mark Phase 5 done.
+**EAS Update (Plan A), 2026-11-28:**
+- Berk set `EXPO_PUBLIC_APP_KEY` as an EAS env var (preview, **sensitive**: hidden on expo.dev, but like every `EXPO_PUBLIC_*` value it is inside the app bundle; PLAN: basic protection only).
+- Published: `npx.cmd eas-cli update --branch preview --environment preview --platform ios --message "..." --non-interactive`. Update group `7fd5d1fa-0774-4bdf-a955-9c0ba0139bc8`, runtime 1.0.0, commit 92bcbb0. Page with QR: https://expo.dev/accounts/beko26/projects/nutriscan/updates/7fd5d1fa-0774-4bdf-a955-9c0ba0139bc8
+- Bundle checked: contains the Render URL and the same app key as `mobile/.env`, no LAN address (the Phase 0 "URL not set" problem is gone).
+- **Berk's phone-only test:** dev server stopped, iPhone on mobile data, opened via the QR -> **everything works without the PC**.
+- First screenshots (submittable line): Berk takes them on the phone (Today, label result, meal result after Calculate, Week; meal with his own plate photo); collected into the repo in Phase 8.
+- From now on every phase that changes the app ends with a new `eas update` (same command); the QR page of the latest update is the one to keep for the defense.
