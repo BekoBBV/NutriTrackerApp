@@ -23,6 +23,11 @@ final class LookupBudget {
         this.clock = clock;
     }
 
+    /** Seconds until the next minute starts, when the budget is fresh again (1-60). */
+    long secondsUntilNextMinute() {
+        return 60 - (clock.millis() / 1000) % 60;
+    }
+
     /** True if one more lookup fits into this minute (and counts it). */
     synchronized boolean tryUse() {
         long now = clock.millis() / 60_000;

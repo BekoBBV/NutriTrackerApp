@@ -90,7 +90,9 @@ class ProductServiceTest {
         }
         assertThatThrownBy(() -> twoPerMinute.lookup("4000000000000"))
                 .isInstanceOf(ServerBusyException.class)
-                .hasMessageContaining("Try again in a minute");
+                .hasMessageContaining("Try again in a minute")
+                // 12:00:30 -> the budget is fresh again in 30 s, sent as Retry-After.
+                .extracting(e -> ((ServerBusyException) e).getRetryAfterSeconds()).isEqualTo(30);
         verify(client, org.mockito.Mockito.times(2)).findProduct("4000000000000");
     }
 
@@ -101,6 +103,20 @@ class ProductServiceTest {
 
         assertThatThrownBy(() -> onePerMinute.lookup("abc")).isInstanceOf(BadInputException.class);
         assertThatThrownBy(() -> onePerMinute.lookup("4000000000000")).isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void negativeValuesFromTheCommunityDatabaseAreIgnored() {
+        JsonNode p = jsonMapper.readTree("""
+                {"product_name": "Odd entry", "product_quantity": -5,
+                 "nutriments": {"energy-kcal_100g": 120, "proteins_100g": -3, "carbohydrates_100g": "-1", "fat_100g": 2}}""");
+
+        ProductDto dto = ProductService.toDto("12345678", p);
+
+        assertThat(dto.per100().proteinG()).isNull();
+        assertThat(dto.per100().carbsG()).isNull();
+        assertThat(dto.per100().fatG()).isEqualTo(2.0);
+        assertThat(dto.servings()).extracting(ProductDto.Serving::label).containsExactly("100 g");
     }
 
     @Test

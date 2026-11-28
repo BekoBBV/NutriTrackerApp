@@ -58,7 +58,8 @@ public class GlobalExceptionHandler {
         String expected = e.getRequiredType() == null ? "another type" : e.getRequiredType().getSimpleName();
         String hint = "LocalDate".equals(expected) ? " (use YYYY-MM-DD)" : "";
         return error(HttpStatus.BAD_REQUEST, "BAD_INPUT",
-                "Invalid value '" + e.getValue() + "' for '" + e.getName() + "': expected " + expected + hint + ".");
+                "Invalid value '" + LogSafe.clean(String.valueOf(e.getValue())) + "' for '" + e.getName()
+                        + "': expected " + expected + hint + ".");
     }
 
     @ExceptionHandler(NotFoundException.class)
@@ -102,12 +103,12 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.SERVICE_UNAVAILABLE, "AI_QUOTA_EXCEEDED", e.getMessage());
     }
 
-    /** Too many AI scans at the same time: 429 + a hint when to retry. */
+    /** Too busy (AI scan slots, barcode budget): 429 + when to retry, as the exception says. */
     @ExceptionHandler(ServerBusyException.class)
     ResponseEntity<ErrorDto> busy(ServerBusyException e) {
         log.warn("Server busy: {}", e.getMessage());
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-                .header(HttpHeaders.RETRY_AFTER, "5")
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.getRetryAfterSeconds()))
                 .body(new ErrorDto("SERVER_BUSY", e.getMessage()));
     }
 

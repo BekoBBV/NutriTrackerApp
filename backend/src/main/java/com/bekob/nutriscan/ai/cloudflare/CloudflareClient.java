@@ -24,8 +24,8 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>One generic method runs any model by its ID:
  * {@code POST {baseUrl}/accounts/{accountId}/ai/run/{model}} with the Bearer token
- * (the token is added once in {@code HttpClientConfig}). The vision, text and speech
- * providers all go through here, so error handling and usage logging live in one spot.
+ * (the token is added once in {@code HttpClientConfig}). The vision provider and the text parser
+ * both go through here, so error handling and usage logging live in one spot.
  */
 @Component
 public class CloudflareClient {

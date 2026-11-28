@@ -1,6 +1,11 @@
 package com.bekob.nutriscan.config;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ReadListener;
@@ -37,7 +42,7 @@ public class BodySizeLimitFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String type = request.getContentType();
-        return type != null && type.toLowerCase().startsWith("multipart/");
+        return type != null && type.toLowerCase(Locale.ROOT).startsWith("multipart/");
     }
 
     @Override
@@ -58,6 +63,24 @@ public class BodySizeLimitFilter extends OncePerRequestFilter {
         LimitedRequest(HttpServletRequest request, long max) {
             super(request);
             this.max = max;
+        }
+
+        /**
+         * Code review (Phase 8): the wrapper only limited getInputStream(); a reader would have gone
+         * straight to the unlimited original body. Now the reader reads the limited stream.
+         */
+        @Override
+        public BufferedReader getReader() throws IOException {
+            Charset charset = StandardCharsets.UTF_8;
+            String encoding = getCharacterEncoding();
+            if (encoding != null) {
+                try {
+                    charset = Charset.forName(encoding);
+                } catch (IllegalArgumentException unknownCharset) {
+                    // keep UTF-8
+                }
+            }
+            return new BufferedReader(new InputStreamReader(getInputStream(), charset));
         }
 
         @Override

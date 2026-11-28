@@ -6,7 +6,22 @@ package com.bekob.nutriscan.common;
  */
 public class ServerBusyException extends RuntimeException {
 
+    /** Default wait for a busy AI scan slot. */
+    public static final int DEFAULT_RETRY_AFTER_SECONDS = 5;
+
+    private final int retryAfterSeconds;
+
     public ServerBusyException(String message) {
+        this(message, DEFAULT_RETRY_AFTER_SECONDS);
+    }
+
+    /** @param retryAfterSeconds sent as the Retry-After header, so the app knows how long to wait */
+    public ServerBusyException(String message, int retryAfterSeconds) {
         super(message);
+        this.retryAfterSeconds = Math.max(1, retryAfterSeconds);
+    }
+
+    public int getRetryAfterSeconds() {
+        return retryAfterSeconds;
     }
 }

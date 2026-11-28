@@ -39,7 +39,7 @@ public class ProductService {
         }
         if (!budget.tryUse()) {
             throw new ServerBusyException("Too many barcode lookups this minute (Open Food Facts allows only a few). "
-                    + "Try again in a minute.");
+                    + "Try again in a minute.", (int) budget.secondsUntilNextMinute());
         }
         JsonNode product = client.findProduct(barcode).orElseThrow(() ->
                 new NotFoundException("This product isn't in Open Food Facts. Photograph the label instead."));
@@ -102,19 +102,20 @@ public class ProductService {
         return amount != null && amount > 0 && amount <= MAX_AMOUNT;
     }
 
+    /** A number, or null if missing, not a number or negative (junk in community data, code review). */
     private static Double number(JsonNode node, String field) {
         JsonNode v = node.path(field);
+        Double d = null;
         if (v.isNumber()) {
-            return v.asDouble();
-        }
-        if (v.isString()) { // some products store numbers as text, e.g. "250"
+            d = v.asDouble();
+        } else if (v.isString()) { // some products store numbers as text, e.g. "250"
             try {
-                return Double.parseDouble(v.asString().strip().replace(',', '.'));
+                d = Double.parseDouble(v.asString().strip().replace(',', '.'));
             } catch (NumberFormatException e) {
                 return null;
             }
         }
-        return null;
+        return d == null || d < 0 || d.isNaN() || d.isInfinite() ? null : d;
     }
 
     private static String text(JsonNode node, String field) {

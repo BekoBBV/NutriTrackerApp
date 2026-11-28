@@ -2,6 +2,7 @@ package com.bekob.nutriscan.scan;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import org.springframework.stereotype.Service;
@@ -140,7 +141,7 @@ public class LabelScanService {
             return null;
         }
         // Keep letters only (Latin + Cyrillic): "per 100 ml" -> "perml" -> "ml"
-        String u = unit.toLowerCase().replaceAll("[^a-zа-я]", "");
+        String u = unit.toLowerCase(Locale.ROOT).replaceAll("[^a-zа-я]", "");
         if (u.startsWith("per")) {
             u = u.substring(3);
         } else if (u.startsWith("на")) {

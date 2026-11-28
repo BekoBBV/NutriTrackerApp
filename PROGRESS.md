@@ -329,3 +329,21 @@ Plan presented 2026-11-28 (clean-up, README with Bulgarian requirements map, def
 - Checks: backend 155 tests, app 56 tests, lint 0, iOS bundle builds, expo-doctor 20/20.
 - Not changed (noted): app icon/splash are still the Expo template images (only visible in a store build, not in Expo Go).
 - Lesson (for me): never put backticks inside a double-quoted shell command; bash runs them. Doc edits go through a script file.
+
+**Code review 1 (/code-review, whole app, 2026-11-28): 9 findings, all fixed (commit a64fdc0), check-deploy 18/18 afterwards.**
+- Shared Open Food Facts budget for the whole server (`product/LookupBudget`, 10/min) on top of the per-IP limit: their limit counts per server IP, so several clients together could have exceeded it.
+- check-deploy accepts a corrected Red Bull entry (live community data can change; the typo case stays in the fixture test).
+- First onboarding keeps a water goal chosen earlier in Settings (only the 2000 ml default is replaced).
+- App: backend sentences shown for EXTERNAL_API_ERROR / SERVER_BUSY (it said "the AI or USDA" for Open Food Facts); CountUp continues from the number on screen; onboarding check retries on focus; manual-entry names capped at 200; edit-mode result says "Your own goal. Calculated: …"; `useCalculated` renamed (looked like a hook).
+
+**Code review 2 (/engineering:code-review, backend, 2026-11-28): no critical issues; fixed:**
+- `BodySizeLimitFilter`: `getReader()` was not limited (only `getInputStream()`), so a reader-based consumer could bypass the 64 KB cap. Now the reader reads the limited stream; lower-casing uses Locale.ROOT. Test added.
+- `MealReadingParser`: a gram estimate over 2000 g (e.g. "12000") is treated as "no estimate" (user enters grams), like typed descriptions. Test added.
+- `ServerBusyException` carries its own Retry-After; the barcode budget sends the seconds until the next minute (was always 5 s while the message said "in a minute"). Test added.
+- `ProductService`: negative / NaN numbers from Open Food Facts are treated as unknown. Test added.
+- `GlobalExceptionHandler`: the echoed bad parameter value goes through `LogSafe.clean` (short, no control characters).
+- Day boundaries in one place (`common/Days.startOf`, was copied in FoodLogService and WaterService); stale "speech providers" doc in CloudflareClient; Locale.ROOT in `LabelScanService.normalizeUnit`.
+- Not changed on purpose: the number formatters in EnergyCheck / ProductService / GoalCalculator look duplicated but behave differently (one rounds to 0.1); merging them would change output.
+- **Known limitation, not fixed (would need a design decision):** the fallback rule `UsdaMatcher` (used for renamed meal foods) takes USDA's first result containing all words. Live: "banana" -> "Bananas, dehydrated, or banana powder" (346 kcal vs. 97 raw), "egg" -> "egg white", "brown rice" -> "Beans and brown rice". The chosen USDA name is always shown before adding, so the user can see and rename it. Options for later: send renamed foods through the AI search-term step (costs a little quota), or let the user pick from the top results like the manual search.
+- Backend tests: **162**.
+

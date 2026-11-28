@@ -55,6 +55,18 @@ class BodySizeLimitFilterTest {
     }
 
     @Test
+    void theReaderIsLimitedToo() throws Exception {
+        // Code review: getReader() used to bypass the limit.
+        MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(json(new byte[500], false), new MockHttpServletResponse(), chain);
+
+        HttpServletRequest passedOn = (HttpServletRequest) chain.getRequest();
+        assertThatThrownBy(() -> passedOn.getReader().read(new char[1000]))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("larger than 100");
+    }
+
+    @Test
     void smallBodiesAndUploadsPassUntouched() throws Exception {
         MockFilterChain small = new MockFilterChain();
         filter.doFilter(json(new byte[50], true), new MockHttpServletResponse(), small);

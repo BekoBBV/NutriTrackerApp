@@ -18,6 +18,11 @@ class MealReadingParser {
 
     /** More than this on one plate is almost certainly the model listing garnish or noise. */
     static final int MAX_ITEMS = 10;
+    /**
+     * One food on one plate weighing more than this is a misread, not an estimate (same limit as
+     * typed descriptions). It becomes "no estimate", so the user is asked to enter the grams.
+     */
+    static final int MAX_GRAMS = 2000;
 
     private final JsonMapper jsonMapper;
 
@@ -46,7 +51,7 @@ class MealReadingParser {
             }
             Double grams = ModelJson.number(item, "estimatedGrams");
             // Round: "about 183.4 g" is false precision for an estimate. 0 g means "no estimate".
-            Integer rounded = grams == null || grams < 1 ? null : (int) Math.round(grams);
+            Integer rounded = grams == null || grams < 1 || grams > MAX_GRAMS ? null : (int) Math.round(grams);
             items.add(new MealReading.Item(name, rounded));
             if (items.size() == MAX_ITEMS) {
                 break;

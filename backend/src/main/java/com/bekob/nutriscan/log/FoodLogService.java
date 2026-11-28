@@ -4,7 +4,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -15,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bekob.nutriscan.common.BadInputException;
+import com.bekob.nutriscan.common.Days;
 import com.bekob.nutriscan.common.NotFoundException;
 import com.bekob.nutriscan.nutrition.NutritionMath;
 import com.bekob.nutriscan.nutrition.Per100;
@@ -74,7 +74,7 @@ public class FoodLogService {
         }
         ZoneId zone = clock.getZone();
         List<FoodEntry> entries = repository.findByLoggedAtGreaterThanEqualAndLoggedAtLessThanOrderByLoggedAtAsc(
-                startOf(date, zone), startOf(date.plusDays(1), zone));
+                Days.startOf(date, zone), Days.startOf(date.plusDays(1), zone));
 
         // EnumMap keeps the enum order: BREAKFAST, LUNCH, DINNER, SNACK.
         Map<MealType, List<FoodEntry>> byMeal = new EnumMap<>(MealType.class);
@@ -115,7 +115,7 @@ public class FoodLogService {
             byDay.put(d, new ArrayList<>());
         }
         repository.findByLoggedAtGreaterThanEqualAndLoggedAtLessThanOrderByLoggedAtAsc(
-                        startOf(from, zone), startOf(to.plusDays(1), zone))
+                        Days.startOf(from, zone), Days.startOf(to.plusDays(1), zone))
                 .forEach(e -> byDay.get(e.getLoggedAt().atZone(zone).toLocalDate()).add(e));
 
         int goal = profileService.dailyKcalGoal();
@@ -152,11 +152,6 @@ public class FoodLogService {
         }
         double verifiedKcal = entries.stream().filter(e -> e.getSource().verified()).mapToDouble(FoodEntry::getKcal).sum();
         return (int) Math.round(verifiedKcal * 100 / totalKcal);
-    }
-
-    /** Midnight of that date in the user's zone, as an exact moment (handles DST days). */
-    private static Instant startOf(LocalDate date, ZoneId zone) {
-        return ZonedDateTime.of(date.atStartOfDay(), zone).toInstant();
     }
 
     private static String blankToNull(String s) {
