@@ -25,7 +25,16 @@
     },
     "plugins": [
       "expo-router",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "NutriScan uses a photo you choose to read a nutrition label or recognise a meal.",
+          "cameraPermission": "NutriScan uses the camera to photograph nutrition labels and meals.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-font"
     ],
     "scheme": "nutriscan",
     "extra": {

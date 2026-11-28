@@ -136,3 +136,27 @@ A: Measured on the live server: after 18 minutes without traffic, the first requ
 
 **Q (Phase 4, security review): What stops someone who extracts the app key from abusing the server?**
 A: Three limits in front of every `/api/*` request. (1) A rate limit per client IP and minute: 10 scans, 20 calculations, 60 writes, 120 reads, then 429 with "try again in N seconds"; one script can no longer burn the whole free AI quota (a meal scan costs ~35 of 10,000 daily neurons). (2) Memory protection for the 512 MB server: at most 20 request threads, at most 2 AI scans at the same time (each holds the photo three times in memory, ~20 MB), JSON bodies at most 64 KB. (3) Outside text is cleaned before it goes into a log line, and names with control characters are rejected, so nobody can forge log entries. All of it was checked live (121st request -> 429, 100 KB body -> 413). Order of the filters: body size -> rate limit -> app key, so even floods without a key are cut off early.
+
+---
+
+## Phase 5 — Expo app core
+
+**Q: How does the app talk to the backend?**
+A: Every call is in one file, `mobile/api.js`; screens never call the network themselves. It adds the `X-App-Key` header, gives each call its own time limit (75 s for reads because the free server can need ~1 minute to wake up, 180 s for a meal scan, which uses two AI models plus USDA) and turns every failure into one `ApiError` with a sentence a person can act on: "Today's free AI limit is used up…", "The server is busy…", "Can't reach the server…". Photo uploads use `XMLHttpRequest` instead of `fetch`: I checked Expo's source and SDK 58's `fetch` cannot send a file from the phone's disk, while XHR is React Native's built-in networking and also reports upload progress.
+
+**Q: Where is the AI visible in the app, and where are the model IDs?**
+A: Both result screens have a small ⓘ. Tapping it shows the model IDs that came back in the backend response (`@cf/google/gemma-4-26b-a4b-it` for reading labels and recognising meals, `@cf/mistralai/mistral-small-3.1-24b-instruct` for picking the USDA entry), so it always names the model that really answered. Every saved entry also stores its model ID. On Today, AI-estimated foods are marked "estimate" and the card shows how much of the day's kcal is verified.
+
+**Q: Can the user trust the numbers?**
+A: The user confirms everything before it is saved. On the label screen every read value, the name and the unit can be corrected, and the total updates live. On the meal screen the grams are marked as an AI estimate; any change requires a new "Calculate with USDA", so outdated numbers can never be saved. The calories always come from the label or from USDA, calculated on the server.
+
+**Q: What happens when something goes wrong?**
+A: No screen is ever blank. Loading says "Waking up the server…" after 4 seconds (the free server sleeps after 15 minutes; cold start measured at 58 s). Errors show the sentence from `lib/errors.js` with a "Try again" button, except where retrying can't help (used-up quota, a photo that is not a label). If saving a meal fails halfway, the saved foods are removed from the list and the screen says "2 of 4 foods added", so nothing is saved twice.
+
+**Q: How did you test the app?**
+A: 39 Jest tests for the pure logic (formatting, status colors, meal time windows matching the backend, the meal edit -> calculate -> log mapping, the week chart, every error message) and one component test for the tab bar. The meal logic was also run end to end against the live server. Then I tested every flow on my iPhone. That test found a real bug (Week and Settings did not open: my tab bar used a prop expo-router does not pass); the fix got a regression test that fails on the old code.
+
+**What I decided vs. what the AI wrote (Phase 5)**
+- I decided: the design direction from my own reference photos (bold numbers on a colored card, white fact cards), the model info behind an ⓘ, testing against the deployed backend, and I found the tab bug on the phone.
+- The AI proposed and I accepted: the three surface colors (status / facts / lists), the label screen drawn like a printed nutrition label, the day timeline, XHR for uploads, macro shares instead of invented targets.
+- The AI wrote: the screens, components, `api.js`, the helpers and the tests.

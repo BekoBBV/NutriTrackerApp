@@ -4,7 +4,9 @@
 > Repo: https://github.com/BekoBBV/NutriTrackerApp · local folder `C:\Users\User\Desktop\NutriScanApp`
 
 ## Current status
-**Phase 4 — Deploy: ✅ done 2026-11-28.** Backend live at `https://nutriscan-api-bfjl.onrender.com` (Render Free + Neon Free, Frankfurt). **Next: Phase 5 (Expo app core)**, plan first.
+**Phase 5 — Expo app core: IN PROGRESS** (all screens built and tested by Berk on the iPhone via `npx expo start`, 2026-11-28; left: EAS update + phone-only test, see "Phase 5" at the end). Phase 4 done 2026-11-28: backend live at `https://nutriscan-api-bfjl.onrender.com` (Render Free + Neon Free, Frankfurt).
+
+**Start the app (Berk's terminal):** `cd mobile` → `npx.cmd expo start` → scan the QR with the iPhone camera (Expo Go). `mobile/.env` holds `EXPO_PUBLIC_API_URL` (Render URL) and `EXPO_PUBLIC_APP_KEY` (git-ignored). Tests: `npx jest` in `mobile/`.
 (Phase 2 was verified by Berk with Postman.)
 (Phase 1 was verified by Berk himself.)
 
@@ -20,7 +22,7 @@ Phase 2 test photo: Berk's plate image (chicken, rice, zucchini, creamed spinach
 | 2 Meal photo + USDA + text LLM | 1–2 days | ✅ done 2026-11-27 |
 | 3 Food log backend | 1–2 days | ✅ done 2026-11-27 |
 | 4 Deploy backend | 1 day | ✅ done 2026-11-28 |
-| 5 Expo app core (**submittable line**) | 3–4 days | — |
+| 5 Expo app core (**submittable line**) | 3–4 days | in progress |
 | 6 Voice | 1 day | — |
 | 7 Barcode, water, goal | 2 days | — |
 | 8 Polish + submission | 1–2 days | — |
@@ -220,3 +222,42 @@ iPhone (Expo Go, SDK 58) showed "hello from NutriScan backend" from the PC at `h
 - **Phase 5 consequences:** first request of a session can take ~1 min -> the app checks `/api/health` on start and shows "Waking up the server (up to a minute)…"; fetch timeouts must cover cold start + worst-case scan.
 - `EXPO_PUBLIC_API_URL=https://nutriscan-api-bfjl.onrender.com` set as EAS env var (preview, development, production; plaintext, not a secret). The next `eas update` will contain it.
 - **Berk (2026-11-28): no keep-awake pinger.** A sleeping server is the free plan's normal behavior; a pinger would use almost all 750 free Render hours a month and need another account. Before the defense or a demo: open the app ~1 minute early so the server is awake. (Fallback if ever needed: cron-job.org on `/api/health` only during defense week.)
+
+## Phase 5 — IN PROGRESS (app built; EAS update + phone-only test left)
+**Berk approved (2026-11-28):** the Phase 5 plan; **design v2.1** (after 3 mockup rounds with his reference photos: Apple Fitness/Health, Cubee, Happai); model info **behind an ⓘ** on both result screens instead of a visible line (Berk's choice; at the defense: tap ⓘ); developing directly against the Render backend.
+
+**Design v2.1 (tokens in `mobile/theme.js`):** true black background; three surface types with one job each: **status color** = how today is going (the big kcal card: lime within goal, yellow from 90 %, orange over; gray when empty), **white paper** = facts (macros, week tiles, the scanned label), **dark** = lists. Lime elsewhere only marks the main action (+, Add). iPhone system font, heavy weights only for numbers. Signature: the **day timeline** (ticks at the bottom of the kcal card, one per logged food at its time; rows show the same time). Label result is drawn **like a printed nutrition label**. One motion: the kcal number counts up after Add (off with Reduce Motion).
+
+**What exists (`mobile/`):**
+| File | Job |
+|---|---|
+| `theme.js` | colors, status gradients, spacing, radii, type scale, 44 pt touch size |
+| `api.js` | every backend call: base URL + `X-App-Key`, per-call timeouts (health/read 75 s, write 30 s, calculate 60 s, label scan 90 s, meal scan 180 s), readable errors |
+| `lib/errors.js` | `ApiError` + every backend error code -> a sentence (quota, busy, rate limit, bad photo, timeout = "server was asleep", offline) |
+| `lib/format.js`, `lib/meal.js`, `lib/week.js` | pure logic: formatting, day status, meal times (= backend `MealType.forTime`), timeline ticks, meal edit -> calculate -> log mapping, week chart |
+| `lib/image.js` | camera/library with permission messages; **always re-encoded to JPEG**, longest side 1600 px, quality 0.75 (~300-500 KB; iPhone library photos are often HEIC, which the backend rejects) |
+| `app/(tabs)/index.js` | Today: status card, macros (kcal share per macro, no invented targets), meal chips (tap = show that meal), entries with check / "estimate" + time, tap -> delete, "Added N kcal to lunch" banner, pull to refresh |
+| `app/(tabs)/week.js` | average per logged day, 7 pill bars from Views (lime/orange/white today/gray empty), dashed goal line, tap a bar for its kcal + protein, legend, tiles: avg protein, days over goal |
+| `app/(tabs)/settings.js` | daily goal (800-6000) + Save, server status with answer time, About |
+| `app/add.js` | the + sheet: Nutrition label / Meal, each "Take photo" or "From photos" |
+| `app/scan/label.js` | upload progress -> printed-label card, every value + name + g/ml editable, warnings, "You had" stepper, meal chips, "Add 44 kcal to lunch" |
+| `app/scan/meal.js` | foods with USDA match, rename / grams / remove / add food -> "Calculate with USDA" -> totals -> "Add N kcal to lunch" (one entry per food) |
+| `components/` | StatusCard (SVG radial gradient + timeline), CountUp, TabBar (own bar + lime +), PillButton, Chip, InfoButton (ⓘ modal), ScreenState (Loading with "Waking up the server" after 4 s, ErrorBox with Retry) |
+
+**Decisions:**
+- **Claude (told Berk):** photo upload uses **XMLHttpRequest**, every other call `fetch`. Reason, checked in Expo's source (`expo/src/winter/fetch/convertFormData.ts`): on SDK 58 the global `fetch` is Expo's own and does not support React Native's `{uri, name, type}` FormData file parts. XHR is React Native's built-in networking, streams the file from disk and reports upload progress. Still all in `api.js` (PLAN's "plain fetch in one api.js" = no extra libraries).
+- **Claude:** dropped Oswald (PLAN said "e.g.") for the iPhone system font in heavy weights: closer to Berk's reference photos, two packages fewer.
+- **Claude:** macro bar = each macro's share of today's kcal (4/4/9 kcal per g), not progress to a target: the backend has no macro targets and inventing "30 % protein" would be made-up numbers (targets come with Phase 7's calculated goal).
+- **Claude:** meal entries are saved one after another; if one fails, the saved rows are removed from the list and the screen says "2 of 4 foods added", so pressing Add again can't save anything twice.
+- **Claude:** a renamed meal food drops the AI's USDA pick (`pickedFor` no longer matches), so the backend searches again; the new match is shown under the food before adding.
+- **Claude:** `jest-expo` + React Native Testing Library for tests: pure logic plus one component test (tab bar).
+
+**Checks:**
+- `npx jest` (mobile): **39 tests** pass (format, errors, meal, week, TabBar).
+- `npx expo export --platform ios` builds; `npx expo-doctor` **20/20** (installed `expo-font`, needed by the icons).
+- Live end-to-end with the app's own `lib/meal.js` against Render: meal photo -> scan 13 s (4 foods) -> rename + change grams -> calculate -> 4 entries (MEAL_PHOTO, estimate) -> deleted again.
+- **Berk on the iPhone (Expo Go, 2026-11-28):** label scan + add + delete, meal scan + calculate + add, Week, Settings, ⓘ: all work.
+- **Bug found by Berk's test:** Week and Settings did not open. Cause: the custom tab bar used a `navigation` prop that expo-router SDK 58 does not pass (it passes `emitter` + `navigateToTab`, see `BottomTabView.js`). Fixed; `__tests__/TabBar.test.js` added and verified to fail on the old code (3 of 4 tests).
+- Known limit: a renamed food is matched by the backend's simple rule (e.g. "Brown rice" -> "Beans and brown rice"); the match is visible before adding. Possible later fix: let Mistral pick for renamed foods too (costs AI quota).
+
+**Left:** Berk sets `EXPO_PUBLIC_APP_KEY` as an EAS env var (sensitive) -> `eas update --branch preview --environment preview` -> phone-only test (PC off, mobile data) -> first screenshots (submittable line) -> mark Phase 5 done.

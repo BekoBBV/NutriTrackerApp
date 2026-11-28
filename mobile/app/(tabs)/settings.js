@@ -1,0 +1,153 @@
+import { useCallback, useState } from 'react';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Constants from 'expo-constants';
+import * as api from '../../api';
+import PillButton from '../../components/PillButton';
+import { ErrorBox, Loading } from '../../components/ScreenState';
+import { colors, radius, space, type } from '../../theme';
+
+// Same limits as the backend's ProfileDto (800-6000), checked here so the message is instant.
+const GOAL_MIN = 800;
+const GOAL_MAX = 6000;
+
+export default function SettingsScreen() {
+  const insets = useSafeAreaInsets();
+  const [goalText, setGoalText] = useState('');
+  const [savedGoal, setSavedGoal] = useState(null);
+  const [loadError, setLoadError] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState(null);
+  const [server, setServer] = useState({ state: 'idle' });
+
+  const loadProfile = useCallback(async () => {
+    setLoadError(null);
+    try {
+      const profile = await api.getProfile();
+      setSavedGoal(profile.dailyKcalGoal);
+      setGoalText(String(profile.dailyKcalGoal));
+    } catch (e) {
+      setLoadError(e);
+    }
+  }, []);
+
+  const checkServer = useCallback(async () => {
+    setServer({ state: 'checking' });
+    const started = Date.now();
+    try {
+      await api.health();
+      setServer({ state: 'online', seconds: (Date.now() - started) / 1000 });
+    } catch (e) {
+      setServer({ state: 'error', error: e });
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadProfile();
+      checkServer();
+    }, [loadProfile, checkServer]),
+  );
+
+  const goal = Number.parseInt(goalText, 10);
+  const goalValid = Number.isInteger(goal) && goal >= GOAL_MIN && goal <= GOAL_MAX;
+  const changed = goalValid && goal !== savedGoal;
+
+  const save = async () => {
+    setSaving(true);
+    setSaveMessage(null);
+    try {
+      const profile = await api.updateProfile(goal);
+      setSavedGoal(profile.dailyKcalGoal);
+      setSaveMessage({ ok: true, text: 'Goal saved' });
+    } catch (e) {
+      setSaveMessage({ ok: false, text: e.message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <KeyboardAvoidingView behavior="padding" style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + space.xl }]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text style={[type.title, { color: colors.text }]}>Settings</Text>
+
+        <View style={styles.paper}>
+          <Text style={[type.smallStrong, { color: colors.ink }]}>Daily goal</Text>
+          {loadError ? (
+            <ErrorBox error={loadError} onRetry={loadProfile} />
+          ) : savedGoal == null ? (
+            <Loading color={colors.ink} />
+          ) : (
+            <>
+              <View style={styles.goalRow}>
+                <TextInput
+                  value={goalText}
+                  onChangeText={(t) => {
+                    setGoalText(t.replace(/[^0-9]/g, ''));
+                    setSaveMessage(null);
+                  }}
+                  keyboardType="number-pad"
+                  maxLength={4}
+                  style={[type.display, styles.goalInput]}
+                  accessibilityLabel="Daily kcal goal"
+                />
+                <Text style={[type.bodyStrong, { color: colors.ink }]}>kcal</Text>
+              </View>
+              <Text style={[type.small, { color: goalValid ? colors.paperMuted : '#B3261E' }]}>
+                {goalValid ? 'Between 800 and 6,000 kcal a day' : 'Enter a goal between 800 and 6,000 kcal'}
+              </Text>
+              <PillButton label="Save goal" onPress={save} busy={saving} disabled={!changed} style={styles.save} />
+              {saveMessage ? (
+                <Text style={[type.smallStrong, { color: saveMessage.ok ? colors.ink : '#B3261E' }]}>
+                  {saveMessage.text}
+                </Text>
+              ) : null}
+            </>
+          )}
+        </View>
+
+        <View style={styles.card}>
+          <Text style={[type.smallStrong, { color: colors.text }]}>Server</Text>
+          <Text style={[type.small, { color: colors.muted }]}>
+            {server.state === 'checking' && 'Checking. If the server was asleep, this takes up to a minute.'}
+            {server.state === 'online' && `Online, answered in ${server.seconds.toFixed(1)} s`}
+            {server.state === 'error' && server.error.message}
+            {server.state === 'idle' && ' '}
+          </Text>
+          <PillButton
+            label="Check again"
+            variant="secondary"
+            onPress={checkServer}
+            busy={server.state === 'checking'}
+          />
+        </View>
+
+        <View style={styles.card}>
+          <Text style={[type.smallStrong, { color: colors.text }]}>About</Text>
+          <Text style={[type.small, { color: colors.muted }]}>
+            Calories always come from a printed label or USDA FoodData Central. The AI only reads labels and
+            recognises food and grams; you confirm everything before it is saved.
+          </Text>
+          <Text style={[type.time, { color: colors.muted }]}>
+            {(api.serverUrl ?? 'no server set').replace(/^https?:\/\//, '')} · app {Constants.expoConfig?.version}
+          </Text>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  content: { paddingHorizontal: space.m, paddingBottom: space.xxl, gap: space.m },
+  paper: { backgroundColor: colors.paper, borderRadius: radius.card, padding: space.l + 4, gap: space.s },
+  goalRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
+  goalInput: { color: colors.ink, minWidth: 160, padding: 0 },
+  save: { marginTop: space.s },
+  card: { backgroundColor: colors.card, borderRadius: radius.card, padding: space.l + 4, gap: space.s },
+});

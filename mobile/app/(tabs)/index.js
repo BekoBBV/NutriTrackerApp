@@ -1,0 +1,269 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { setStatusBarStyle } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Feather } from '@expo/vector-icons';
+import * as api from '../../api';
+import StatusCard from '../../components/StatusCard';
+import Chip from '../../components/Chip';
+import { ErrorBox, Loading } from '../../components/ScreenState';
+import { colors, radius, space, type } from '../../theme';
+import {
+  dayStatus,
+  formatGrams,
+  formatKcal,
+  formatTime,
+  mealForTime,
+  mealLabel,
+  MEALS,
+  remainingText,
+} from '../../lib/format';
+
+const TODAY_HEADER = () =>
+  new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
+
+export default function TodayScreen() {
+  const insets = useSafeAreaInsets();
+  const { added, meal: addedMeal } = useLocalSearchParams(); // set by a result screen after "Add"
+  const [day, setDay] = useState(null);
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [selectedMeal, setSelectedMeal] = useState(null);
+  const [banner, setBanner] = useState(null);
+
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      setDay(await api.getDay());
+    } catch (e) {
+      setError(e);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  // Reload every time the tab comes into view (PLAN: Today reloads with useFocusEffect).
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  const status = day ? dayStatus(day.totals.kcal, day.goalKcal) : 'empty';
+
+  // Dark status-bar text on the bright card, light text everywhere else.
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle(status === 'empty' ? 'light' : 'dark');
+      return () => setStatusBarStyle('light');
+    }, [status]),
+  );
+
+  // "Added 44 kcal to lunch": shown once after a result screen sends us back here.
+  useEffect(() => {
+    if (!added) return;
+    setBanner(`Added ${added} kcal to ${mealLabel(addedMeal).toLowerCase()}`);
+    if (addedMeal) setSelectedMeal(addedMeal);
+    router.setParams({ added: undefined, meal: undefined });
+  }, [added, addedMeal]);
+
+  // Separate effect: clearing the params above re-runs the first one, which must not cancel this timer.
+  useEffect(() => {
+    if (!banner) return;
+    const t = setTimeout(() => setBanner(null), 3000);
+    return () => clearTimeout(t);
+  }, [banner]);
+
+  const meals = useMemo(() => {
+    const byType = Object.fromEntries((day?.meals ?? []).map((m) => [m.mealType, m]));
+    return MEALS.map((type) => byType[type] ?? { mealType: type, totals: { kcal: 0 }, entries: [] });
+  }, [day]);
+  const allEntries = useMemo(() => meals.flatMap((m) => m.entries), [meals]);
+
+  // Default chip: the meal of the current time, or the latest meal that has food.
+  const current = mealForTime(new Date());
+  const shownMeal =
+    selectedMeal ??
+    (meals.find((m) => m.mealType === current)?.entries.length
+      ? current
+      : ([...meals].reverse().find((m) => m.entries.length)?.mealType ?? current));
+  const shown = meals.find((m) => m.mealType === shownMeal);
+
+  const confirmDelete = (entry) => {
+    Alert.alert(entry.name, `${formatGrams(entry.amount, entry.unit)} · ${formatKcal(entry.kcal)} kcal`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await api.deleteEntry(entry.id);
+            load();
+          } catch (e) {
+            Alert.alert('Not deleted', e.message);
+          }
+        },
+      },
+    ]);
+  };
+
+  const verified = day?.verifiedKcalPercent;
+
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={{ paddingBottom: space.xxl }}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => {
+            setRefreshing(true);
+            load();
+          }}
+          tintColor={colors.text}
+        />
+      }
+    >
+      <StatusCard
+        status={status}
+        topInset={insets.top}
+        header={TODAY_HEADER()}
+        headerRight={verified != null ? `${verified}% verified` : null}
+        big={day ? day.totals.kcal : '–'}
+        line={day ? remainingText(day.totals.kcal, day.goalKcal) : loading ? 'Loading today' : ' '}
+        entries={allEntries}
+      />
+
+      {banner ? (
+        <View style={styles.banner} accessibilityLiveRegion="polite">
+          <Feather name="check" size={16} color={colors.ink} />
+          <Text style={[type.smallStrong, { color: colors.ink }]}>{banner}</Text>
+        </View>
+      ) : null}
+
+      {!day && loading ? <Loading label="Loading today" /> : null}
+      {!day && error ? <ErrorBox error={error} onRetry={load} /> : null}
+
+      {day ? (
+        <>
+          <Macros totals={day.totals} />
+
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+            {meals.map((m) => (
+              <Chip
+                key={m.mealType}
+                label={m.entries.length ? `${mealLabel(m.mealType)} ${formatKcal(m.totals.kcal)}` : mealLabel(m.mealType)}
+                selected={m.mealType === shownMeal}
+                onPress={() => setSelectedMeal(m.mealType)}
+              />
+            ))}
+          </ScrollView>
+
+          <View style={styles.list}>
+            {shown?.entries.length ? (
+              shown.entries.map((e) => <EntryRow key={e.id} entry={e} onPress={() => confirmDelete(e)} />)
+            ) : (
+              <Text style={[type.small, styles.empty]}>
+                Nothing in {mealLabel(shownMeal).toLowerCase()} yet. Tap + to add food.
+              </Text>
+            )}
+          </View>
+          {error ? <Text style={[type.small, styles.staleNote]}>Couldn't refresh: {error.message}</Text> : null}
+        </>
+      ) : null}
+    </ScrollView>
+  );
+}
+
+/** White "facts" card: grams per macro and one split bar of where today's kcal came from. */
+function Macros({ totals }) {
+  // kcal share per macro (4 / 4 / 9 kcal per gram): shows the mix without inventing targets.
+  const parts = [
+    { key: 'Protein', grams: totals.proteinG, kcal: totals.proteinG * 4, color: colors.protein },
+    { key: 'Carbs', grams: totals.carbsG, kcal: totals.carbsG * 4, color: colors.carbs },
+    { key: 'Fat', grams: totals.fatG, kcal: totals.fatG * 9, color: colors.fat },
+  ];
+  const sum = parts.reduce((s, p) => s + p.kcal, 0);
+
+  return (
+    <View style={styles.macros} accessible accessibilityLabel={parts.map((p) => `${p.key} ${formatGrams(p.grams)}`).join(', ')}>
+      <View style={styles.macroRow}>
+        {parts.map((p) => (
+          <View key={p.key}>
+            <View style={styles.macroLabel}>
+              <View style={[styles.dot, { backgroundColor: p.color }]} />
+              <Text style={[type.caption, { color: colors.ink }]}>{p.key}</Text>
+            </View>
+            <Text style={[type.figure, { color: colors.ink }]}>{formatGrams(p.grams)}</Text>
+          </View>
+        ))}
+      </View>
+      <View style={styles.split}>
+        {sum > 0 ? (
+          parts.map((p) => <View key={p.key} style={{ flex: p.kcal / sum, backgroundColor: p.color }} />)
+        ) : (
+          <View style={{ flex: 1, backgroundColor: '#E6E6E6' }} />
+        )}
+      </View>
+    </View>
+  );
+}
+
+function EntryRow({ entry, onPress }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityHint="Shows details and lets you delete it"
+      style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
+    >
+      <Text style={[type.body, styles.rowName]} numberOfLines={1}>
+        {entry.name}
+      </Text>
+      {entry.verified ? (
+        <Feather name="check-circle" size={15} color={colors.muted} accessibilityLabel="verified" />
+      ) : (
+        <Text style={[type.caption, { color: colors.orange }]}>● estimate</Text>
+      )}
+      <Text style={[type.time, { color: colors.muted }]}>{formatTime(entry.loggedAt)}</Text>
+      <Text style={[type.bodyStrong, styles.rowKcal]}>{formatKcal(entry.kcal)}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s,
+    alignSelf: 'center',
+    backgroundColor: colors.paper,
+    borderRadius: radius.pill,
+    paddingVertical: space.s,
+    paddingHorizontal: space.l,
+    marginTop: space.m,
+  },
+  macros: {
+    backgroundColor: colors.paper,
+    borderRadius: radius.card,
+    marginHorizontal: space.m,
+    marginTop: space.m,
+    paddingVertical: space.m + 2,
+    paddingHorizontal: space.l + 2,
+  },
+  macroRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  macroLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  split: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', gap: 2, marginTop: space.s + 2 },
+  chips: { gap: space.s, paddingHorizontal: space.m, paddingTop: space.l, paddingBottom: space.s },
+  list: { paddingHorizontal: space.l + 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 44 },
+  rowName: { flex: 1, color: colors.text },
+  rowKcal: { color: colors.text, minWidth: 40, textAlign: 'right' },
+  empty: { color: colors.muted, paddingVertical: space.m },
+  staleNote: { color: colors.orange, paddingHorizontal: space.l + 2, paddingTop: space.s },
+});

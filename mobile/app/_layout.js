@@ -1,13 +1,29 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { colors } from '../theme';
 
-// Root layout: expo-router renders every file in app/ inside this navigator.
-// Phase 0 has a single screen; real tabs arrive in Phase 5.
+// Root navigator: the tab screens, the "+" sheet and the scan result screens stacked on top.
 export default function RootLayout() {
   return (
     <>
       <StatusBar style="light" />
-      <Stack screenOptions={{ headerShown: false }} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+        <Stack.Screen name="(tabs)" />
+        {/* iOS sheet that slides up over the current tab and can be swiped away. */}
+        <Stack.Screen
+          name="add"
+          options={{
+            presentation: 'formSheet',
+            sheetAllowedDetents: 'fitToContents',
+            sheetGrabberVisible: true,
+            sheetCornerRadius: 26,
+            contentStyle: { backgroundColor: colors.card },
+          }}
+        />
+        {/* Scan results: no swipe-back, so a half-edited label isn't lost by accident. */}
+        <Stack.Screen name="scan/label" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="scan/meal" options={{ gestureEnabled: false }} />
+      </Stack>
     </>
   );
 }
