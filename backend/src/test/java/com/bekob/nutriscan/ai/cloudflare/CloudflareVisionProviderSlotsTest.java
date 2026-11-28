@@ -40,7 +40,7 @@ class CloudflareVisionProviderSlotsTest {
         });
         CloudflareVisionProvider provider = new CloudflareVisionProvider(client,
                 new CloudflareProperties("http://x", "a", "t", new CloudflareProperties.Models("vision", "text")),
-                new LimitsProperties(10, 10, 10, 10, 1, DataSize.ofKilobytes(64)),
+                new LimitsProperties(10, 10, 10, 10, 10, 1, DataSize.ofKilobytes(64)),
                 50); // wait only 50 ms for a slot in this test
 
         ExecutorService pool = Executors.newSingleThreadExecutor();

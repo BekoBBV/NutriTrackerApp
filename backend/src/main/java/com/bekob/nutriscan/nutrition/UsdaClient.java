@@ -48,10 +48,15 @@ public class UsdaClient {
 
     /** Searches generic foods (no brands) and returns the top results, best first by USDA's ranking. */
     public List<UsdaFood> search(String query) {
+        return search(query, props.pageSize());
+    }
+
+    /** Same, with an explicit number of results (manual search shows more than the scan considers). */
+    public List<UsdaFood> search(String query, int pageSize) {
         Map<String, Object> body = Map.of(
                 "query", query,
                 "dataType", props.dataTypes(),
-                "pageSize", props.pageSize());
+                "pageSize", pageSize);
         long start = System.nanoTime();
         JsonNode response;
         try {

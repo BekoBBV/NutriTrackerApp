@@ -16,6 +16,8 @@ import org.springframework.validation.annotation.Validated;
  * @param calculationsPerMinute /api/nutrition calls per IP and minute (each can make up to 20 USDA searches)
  * @param writesPerMinute       other POST/PUT/DELETE per IP and minute (log entries, profile)
  * @param readsPerMinute        GET requests per IP and minute
+ * @param productLookupsPerMinute barcode lookups per IP and minute (Open Food Facts allows 15 per minute
+ *                              per IP, and every lookup comes from our one server IP; Phase 7)
  * @param maxConcurrentScans    AI scans running at the same time (each holds ~20 MB: image, base64, JSON)
  * @param maxJsonBody           largest accepted JSON request body (our biggest real body is ~3 KB)
  */
@@ -26,6 +28,7 @@ public record LimitsProperties(
         @Min(1) int calculationsPerMinute,
         @Min(1) int writesPerMinute,
         @Min(1) int readsPerMinute,
+        @Min(1) int productLookupsPerMinute,
         @Min(1) int maxConcurrentScans,
         @NotNull DataSize maxJsonBody) {
 }

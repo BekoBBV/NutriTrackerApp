@@ -21,6 +21,21 @@ public class NutritionService {
         this.usdaClient = usdaClient;
     }
 
+    /** Results shown in the manual search (Phase 7). */
+    static final int SEARCH_RESULTS = 10;
+
+    /**
+     * Manual search: USDA foods for a name, with their values per 100 g, for the user to pick one.
+     * Foods without a kcal value are left out (they could not be logged anyway).
+     */
+    public List<FoodSearchItem> search(String query) {
+        return usdaClient.search(query, SEARCH_RESULTS).stream()
+                .filter(f -> f.kcal() != null)
+                .map(f -> new FoodSearchItem(f.fdcId(), f.description(), f.dataType(),
+                        new Per100(f.kcal(), f.proteinG(), f.carbsG(), f.fatG(), f.sugarG())))
+                .toList();
+    }
+
     public CalculationDto calculate(List<CalculateRequest.Item> items) {
         List<NutritionItemDto> results = new ArrayList<>();
         List<String> warnings = new ArrayList<>();

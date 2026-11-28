@@ -1,5 +1,5 @@
 // Checks a running NutriScan backend end to end: health, app key, label scan, meal scan,
-// typed meal description, calculate, logging, day view. Use it after every deploy and right before the defense.
+// typed meal description, calculate, barcode product, manual search, logging, day view. Use it after every deploy and right before the defense.
 //
 //   node scripts/check-deploy.mjs https://nutriscan-api-xxxx.onrender.com
 //   node scripts/check-deploy.mjs http://localhost:8080
@@ -95,7 +95,21 @@ check("typed description", described.status === 200 && dItems.length >= 2 && des
     && !described.json?.models?.vision,
   `${described.status} in ${described.seconds}s, ${dItems.map((i) => `${i.detectedName} ${i.estimatedGrams} g`).join(", ")}`);
 
-// 6. Log one entry (database write), read the day, delete it again. Source TEXT only exists
+// 6. Barcode (Open Food Facts, Phase 7): Red Bull is listed with a kcal typo (463 instead of 46);
+//    the backend must keep the listed value and suggest the one kJ and macros agree on.
+const product = await call("GET", "/api/products/90162602");
+check("barcode product", product.status === 200 && product.json?.per100Unit === "ml"
+    && Math.abs((product.json?.suggestedKcal ?? 0) - 46.4) < 0.5,
+  `${product.status} in ${product.seconds}s, ${product.json?.name}, listed ${product.json?.per100?.kcal} kcal, suggested ${product.json?.suggestedKcal}`);
+const unknown = await call("GET", "/api/products/0000000000017");
+check("unknown barcode = 404", unknown.status === 404 && unknown.json?.error === "NOT_FOUND", String(unknown.status));
+
+// 7. Manual search (USDA, no AI).
+const searched = await call("GET", "/api/nutrition/search?q=oatmeal");
+check("manual search", searched.status === 200 && Array.isArray(searched.json) && searched.json.length > 0 && searched.json[0].per100?.kcal > 0,
+  `${searched.status} in ${searched.seconds}s, ${searched.json?.length} foods, first: ${searched.json?.[0]?.description}`);
+
+// 8. Log one entry (database write), read the day, delete it again. Source TEXT only exists
 //    after migration V2, so this also proves V2 ran on the server's database.
 const logged = await call("POST", "/api/log", {
   body: { name: "check-deploy test entry", source: "TEXT", mealType: "SNACK", amount: 100, unit: "g",

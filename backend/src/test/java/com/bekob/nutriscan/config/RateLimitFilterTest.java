@@ -38,7 +38,7 @@ class RateLimitFilterTest {
     }
 
     // Small limits so the tests stay short: 2 scans, 3 calculations, 2 writes, 4 reads per minute.
-    private final LimitsProperties limits = new LimitsProperties(2, 3, 2, 4, 2, DataSize.ofKilobytes(64));
+    private final LimitsProperties limits = new LimitsProperties(2, 3, 2, 4, 1, 2, DataSize.ofKilobytes(64));
     private final TestClock clock = new TestClock();
     private final RateLimitFilter filter = new RateLimitFilter(limits, clock, JsonMapper.builder().build());
 
@@ -101,6 +101,8 @@ class RateLimitFilterTest {
     void classifiesRequests() {
         assertThat(kind("POST", "/api/scan/label")).isEqualTo(RateLimitFilter.Kind.SCAN);
         assertThat(kind("POST", "/api/nutrition/calculate")).isEqualTo(RateLimitFilter.Kind.CALCULATE);
+        assertThat(kind("GET", "/api/products/90162602")).isEqualTo(RateLimitFilter.Kind.PRODUCT);
+        assertThat(kind("GET", "/api/nutrition/search")).isEqualTo(RateLimitFilter.Kind.CALCULATE);
         assertThat(kind("PUT", "/api/profile")).isEqualTo(RateLimitFilter.Kind.WRITE);
         assertThat(kind("DELETE", "/api/log/3")).isEqualTo(RateLimitFilter.Kind.WRITE);
         assertThat(kind("GET", "/api/log/week")).isEqualTo(RateLimitFilter.Kind.READ);

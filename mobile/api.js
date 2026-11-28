@@ -155,6 +155,16 @@ export function scanMeal(photo, onProgress) {
   return upload('/api/scan/meal', photo, { timeout: TIMEOUTS.mealScan, onProgress });
 }
 
+/** Packaged product by barcode (Open Food Facts). 404 -> ApiError with status 404 = not in the database. */
+export function getProduct(barcode) {
+  return request(`/api/products/${encodeURIComponent(barcode)}`);
+}
+
+/** Manual search: up to 10 USDA foods with values per 100 g. */
+export function searchFoods(query) {
+  return request(`/api/nutrition/search?q=${encodeURIComponent(query)}`, { timeout: TIMEOUTS.calculate });
+}
+
 /** Typed description ("two eggs and a banana") -> same shape as scanMeal; models.vision is null. */
 export function describeMeal(text) {
   return request('/api/scan/text', { method: 'POST', body: { text }, timeout: TIMEOUTS.describe });

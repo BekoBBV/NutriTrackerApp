@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -76,5 +77,29 @@ class NutritionControllerTest {
                         .content("{\"items\": [{\"name\": \"rice\", \"grams\": \"lots\"}]}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("The request body is not valid JSON for this endpoint."));
+    }
+
+    // ---- Phase 7: manual search ----
+
+    @Test
+    void searchReturnsUsdaFoodsWithValuesPer100() throws Exception {
+        when(nutritionService.search("oatmeal")).thenReturn(List.of(
+                new FoodSearchItem(173904, "Cereals, oats, regular and quick, not fortified, dry", "SR Legacy",
+                        new Per100(379.0, 13.2, 67.7, 6.5, 1.0))));
+
+        mockMvc.perform(get("/api/nutrition/search").param("q", "  oatmeal "))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].fdcId").value(173904))
+                .andExpect(jsonPath("$[0].per100.kcal").value(379.0));
+    }
+
+    @Test
+    void searchRejectsTooShortOrControlCharacters() throws Exception {
+        for (String q : List.of("a", " ", "oat\nmeal", "x".repeat(101))) {
+            mockMvc.perform(get("/api/nutrition/search").param("q", q))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value("BAD_INPUT"));
+        }
+        verify(nutritionService, never()).search(any());
     }
 }

@@ -24,6 +24,9 @@ export default function RootLayout() {
         <Stack.Screen name="scan/label" options={{ gestureEnabled: false }} />
         <Stack.Screen name="scan/meal" options={{ gestureEnabled: false }} />
         <Stack.Screen name="describe" />
+        <Stack.Screen name="scan/barcode" />
+        <Stack.Screen name="product" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="search" />
       </Stack>
     </>
   );

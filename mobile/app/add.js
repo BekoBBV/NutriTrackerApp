@@ -5,8 +5,8 @@ import { Feather } from '@expo/vector-icons';
 import { PhotoPermissionError, pickPhoto } from '../lib/image';
 import { colors, radius, space, TOUCH, type } from '../theme';
 
-// The "+" sheet. Only inputs that exist so far are listed (Barcode / Manual come in Phase 7;
-// voice was replaced by "Describe it", Berk's decision in Phase 6).
+// The "+" sheet: two photo inputs (AI), then three rows: describe (AI), barcode and search (no AI).
+// Voice was replaced by "Describe it" (Berk's decision, Phase 6).
 const INPUTS = [
   {
     key: 'label',
@@ -72,19 +72,28 @@ export default function AddSheet() {
           </View>
         </View>
       ))}
-      <Pressable
-        onPress={() => router.replace('/describe')}
-        accessibilityRole="button"
-        style={({ pressed }) => [styles.option, styles.describe, pressed && { opacity: 0.85 }]}
-      >
-        <Feather name="edit-3" size={20} color={colors.ink} />
-        <View style={{ flex: 1 }}>
-          <Text style={[type.bodyStrong, { color: colors.ink }]}>Describe it</Text>
-          <Text style={[type.small, { color: colors.paperMuted }]}>Type what you ate, the AI finds the foods</Text>
-        </View>
-        <Feather name="chevron-right" size={20} color={colors.ink} />
-      </Pressable>
+      <RowOption icon="edit-3" title="Describe it" note="Type what you ate, the AI finds the foods" route="/describe" />
+      <RowOption icon="maximize" title="Scan barcode" note="Packaged food, values from Open Food Facts" route="/scan/barcode" />
+      <RowOption icon="search" title="Search food" note="Find it in USDA and enter the grams" route="/search" />
     </View>
+  );
+}
+
+/** A one-tap input: a white row that replaces the sheet with its screen. */
+function RowOption({ icon, title, note, route }) {
+  return (
+    <Pressable
+      onPress={() => router.replace(route)}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.option, styles.row, pressed && { opacity: 0.85 }]}
+    >
+      <Feather name={icon} size={20} color={colors.ink} />
+      <View style={{ flex: 1 }}>
+        <Text style={[type.bodyStrong, { color: colors.ink }]}>{title}</Text>
+        <Text style={[type.small, { color: colors.paperMuted }]}>{note}</Text>
+      </View>
+      <Feather name="chevron-right" size={20} color={colors.ink} />
+    </Pressable>
   );
 }
 
@@ -103,10 +112,10 @@ function SourceButton({ icon, label, busy, onPress }) {
 }
 
 const styles = StyleSheet.create({
-  sheet: { padding: space.xl, paddingBottom: space.xxl + space.l, gap: space.l, backgroundColor: colors.card },
+  sheet: { padding: space.xl, paddingBottom: space.xxl + space.l, gap: space.m, backgroundColor: colors.card },
   option: { backgroundColor: colors.paper, borderRadius: radius.card, padding: space.l, gap: space.m },
   optionHead: { flexDirection: 'row', alignItems: 'center', gap: space.m },
-  describe: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: TOUCH + 16 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: TOUCH + 12, paddingVertical: space.m },
   buttons: { flexDirection: 'row', gap: space.s },
   source: {
     flex: 1,

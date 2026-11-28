@@ -79,7 +79,8 @@ export function errorFromResponse(status, body, retryAfter) {
         retryable: false,
       });
     case 'NOT_FOUND':
-      return new ApiError('not-found', 'That entry no longer exists.', {
+      // The backend writes these for people too ("This product isn't in Open Food Facts…").
+      return new ApiError('not-found', serverMessage ?? 'That entry no longer exists.', {
         status,
         retryable: false,
       });

@@ -31,7 +31,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     /** Above this many tracked windows, old ones are dropped (keeps memory bounded under a flood). */
     static final int CLEANUP_THRESHOLD = 10_000;
 
-    enum Kind { SCAN, CALCULATE, WRITE, READ }
+    enum Kind { SCAN, CALCULATE, PRODUCT, WRITE, READ }
 
     private final LimitsProperties limits;
     private final Clock clock;
@@ -95,6 +95,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if (path.startsWith("/api/nutrition/")) {
             return Kind.CALCULATE;
         }
+        if (path.startsWith("/api/products/")) {
+            return Kind.PRODUCT;
+        }
         return "GET".equals(method) || "HEAD".equals(method) ? Kind.READ : Kind.WRITE;
     }
 
@@ -102,6 +105,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         return switch (kind) {
             case SCAN -> limits.scansPerMinute();
             case CALCULATE -> limits.calculationsPerMinute();
+            case PRODUCT -> limits.productLookupsPerMinute();
             case WRITE -> limits.writesPerMinute();
             case READ -> limits.readsPerMinute();
         };

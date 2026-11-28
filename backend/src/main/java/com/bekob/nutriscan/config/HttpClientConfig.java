@@ -20,7 +20,7 @@ import org.springframework.web.client.RestClient;
  * Cloudflare answers in 1-10 s, USDA in 0.3-2.5 s.
  */
 @Configuration
-@EnableConfigurationProperties({CloudflareProperties.class, UsdaProperties.class})
+@EnableConfigurationProperties({CloudflareProperties.class, UsdaProperties.class, OpenFoodFactsProperties.class})
 public class HttpClientConfig {
 
     static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
@@ -28,6 +28,8 @@ public class HttpClientConfig {
     static final Duration CLOUDFLARE_READ_TIMEOUT = Duration.ofSeconds(30);
     /** A database search: if USDA hasn't answered in 8 s, it's down; fail fast and use the fallback. */
     static final Duration USDA_READ_TIMEOUT = Duration.ofSeconds(8);
+    /** One product lookup; the phone is waiting in front of a scanned can. */
+    static final Duration OPEN_FOOD_FACTS_READ_TIMEOUT = Duration.ofSeconds(8);
 
     @Bean
     RestClient cloudflareRestClient(RestClient.Builder builder, CloudflareProperties props) {
@@ -48,6 +50,16 @@ public class HttpClientConfig {
                 .baseUrl(props.baseUrl())
                 .defaultHeader("X-Api-Key", props.apiKey())
                 .requestFactory(requestFactory(USDA_READ_TIMEOUT))
+                .build();
+    }
+
+    /** No key; Open Food Facts asks for an identifying User-Agent instead (see OpenFoodFactsProperties). */
+    @Bean
+    RestClient openFoodFactsRestClient(RestClient.Builder builder, OpenFoodFactsProperties props) {
+        return builder
+                .baseUrl(props.baseUrl())
+                .defaultHeader(HttpHeaders.USER_AGENT, props.userAgent())
+                .requestFactory(requestFactory(OPEN_FOOD_FACTS_READ_TIMEOUT))
                 .build();
     }
 
