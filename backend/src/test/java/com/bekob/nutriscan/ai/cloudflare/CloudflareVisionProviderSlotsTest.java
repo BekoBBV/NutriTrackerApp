@@ -39,7 +39,7 @@ class CloudflareVisionProviderSlotsTest {
             return JSON.readTree("{\"choices\":[{\"message\":{\"content\":\"{}\"},\"finish_reason\":\"stop\"}]}");
         });
         CloudflareVisionProvider provider = new CloudflareVisionProvider(client,
-                new CloudflareProperties("http://x", "a", "t", new CloudflareProperties.Models("vision", "text", "w")),
+                new CloudflareProperties("http://x", "a", "t", new CloudflareProperties.Models("vision", "text")),
                 new LimitsProperties(10, 10, 10, 10, 1, DataSize.ofKilobytes(64)),
                 50); // wait only 50 ms for a slot in this test
 

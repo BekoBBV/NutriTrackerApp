@@ -66,11 +66,26 @@ export function firstProblem(items) {
   return null;
 }
 
+export const MAX_DESCRIPTION = 300; // DescribeMealRequest @Size(max = 300)
+
+/**
+ * What the user typed, ready for POST /api/scan/text: line breaks and other control characters
+ * become spaces (the backend rejects them), repeated spaces collapse, max 300 characters.
+ */
+export function cleanDescription(text) {
+  return String(text ?? '')
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_DESCRIPTION);
+}
+
 /**
  * Log entries for the foods USDA found. `calc.items` come back in the same order as the request.
+ * `source`: 'MEAL_PHOTO' (aiModel = vision model) or 'TEXT' (aiModel = text model).
  * Returns [{ key, entry }] so the screen can drop the rows that were saved.
  */
-export function toLogEntries(items, calc, { mealType, visionModel }) {
+export function toLogEntries(items, calc, { mealType, aiModel, source = 'MEAL_PHOTO' }) {
   return items
     .map((it, i) => ({ it, c: calc.items[i] }))
     .filter(({ c }) => c && c.found && c.per100)
@@ -80,8 +95,8 @@ export function toLogEntries(items, calc, { mealType, visionModel }) {
         name: it.name.trim(),
         brand: null,
         barcode: null,
-        source: 'MEAL_PHOTO',
-        aiModel: visionModel,
+        source,
+        aiModel,
         usdaFdcId: c.usdaFdcId,
         mealType,
         amount: c.grams,

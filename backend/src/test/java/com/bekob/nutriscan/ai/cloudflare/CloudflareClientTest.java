@@ -18,7 +18,7 @@ class CloudflareClientTest {
     private final CloudflareClient client = new CloudflareClient(
             RestClient.create(),
             new CloudflareProperties("http://unused", "account", "token",
-                    new CloudflareProperties.Models("vision", "text", "whisper")),
+                    new CloudflareProperties.Models("vision", "text")),
             JsonMapper.builder().build());
 
     @Test
@@ -62,7 +62,7 @@ class CloudflareClientTest {
     void propertiesStripQuotesAndSpacesFromSecrets() {
         // .env is read with .properties rules, so CF_API_TOKEN="abc " would keep the quotes.
         CloudflareProperties p = new CloudflareProperties("http://x", " \"acc123\" ", "'tok456' ",
-                new CloudflareProperties.Models("v", "t", "w"));
+                new CloudflareProperties.Models("v", "t"));
 
         assertThat(p.accountId()).isEqualTo("acc123");
         assertThat(p.apiToken()).isEqualTo("tok456");

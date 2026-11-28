@@ -52,7 +52,17 @@ class MealScanServiceTest {
         List<Integer> picks = List.of();
         RuntimeException failTerms;
         RuntimeException failPicks;
+        RuntimeException failMealText;
+        List<FoodAmount> mealText = List.of();
         final List<List<PickQuestion>> askedPicks = new ArrayList<>();
+
+        @Override
+        public MealTextResult parseMealText(String description) {
+            if (failMealText != null) {
+                throw failMealText;
+            }
+            return new MealTextResult(mealText, TEXT);
+        }
 
         @Override
         public SearchTermsResult toUsdaSearchTerms(List<String> names) {
@@ -220,5 +230,58 @@ class MealScanServiceTest {
         assertThat(reading.items().getFirst().name()).isEqualTo("food 0");
         assertThat(reading.items().getFirst().estimatedGrams()).as("0 g = no estimate").isNull();
         assertThat(parser.parse("{\"isFood\": true}")).as("food but no list").isEmpty();
+    }
+
+    // ---- Phase 6: typed description ----
+
+    @Test
+    void describedMealGoesThroughTheSameUsdaPipeline() {
+        text.mealText = List.of(new TextParser.FoodAmount("white rice", 200), new TextParser.FoodAmount("creamed spinach", null));
+        text.picks = List.of(1, 0);
+        var noVision = new LabelScanServiceTest.FakeVision(); // must never be called
+
+        MealScanDto dto = service(noVision).describeMeal("a bowl of rice and some creamed spinach");
+
+        assertThat(noVision.calls).isZero();
+        assertThat(dto.models().vision()).isNull();
+        assertThat(dto.models().text()).isEqualTo(TEXT);
+        assertThat(dto.items()).extracting(MealScanDto.Item::searchTerm).containsExactly("t:white rice", "t:creamed spinach");
+        assertThat(dto.items()).extracting(MealScanDto.Item::estimatedGrams).containsExactly(200, null);
+        assertThat(dto.items()).extracting(MealScanDto.Item::usdaDescription)
+                .containsExactly("Rice, white, cooked, no added fat", "Spinach, creamed");
+        assertThat(dto.warnings())
+                .contains(MealScanService.TEXT_ESTIMATE_WARNING)
+                .doesNotContain(MealScanService.ESTIMATE_WARNING)
+                .anyMatch(w -> w.startsWith("No weight estimate for \"creamed spinach\""));
+    }
+
+    @Test
+    void textWithoutFoodIsBadInput() {
+        text.mealText = List.of();
+
+        assertThatThrownBy(() -> service(new LabelScanServiceTest.FakeVision()).describeMeal("I went for a run"))
+                .isInstanceOf(BadInputException.class)
+                .hasMessage(MealScanService.NO_FOOD_IN_TEXT);
+    }
+
+    @Test
+    void aFailingTextModelInStepOneIsReportedNotHidden() {
+        // Unlike later steps there is no fallback: without step 1 there is nothing to show.
+        text.failMealText = new ExternalApiException("The text model's answer was cut off.");
+
+        assertThatThrownBy(() -> service(new LabelScanServiceTest.FakeVision()).describeMeal("pizza"))
+                .isInstanceOf(ExternalApiException.class);
+    }
+
+    @Test
+    void textModelOutageInLaterStepsStillKeepsTheFoods() {
+        text.mealText = List.of(new TextParser.FoodAmount("white rice", 200));
+        text.failTerms = new ExternalApiException("busy");
+        when(usda.search(anyString())).thenReturn(List.of());
+
+        MealScanDto dto = service(new LabelScanServiceTest.FakeVision()).describeMeal("rice");
+
+        assertThat(dto.items()).extracting(MealScanDto.Item::detectedName).containsExactly("white rice");
+        assertThat(dto.models().text()).isEqualTo(TEXT); // step 1 worked, so the model is still reported
     }
 }

@@ -46,7 +46,6 @@ public record CloudflareProperties(
     /** Model IDs from the Cloudflare catalog, kept in config because they change. */
     public record Models(
             @NotBlank String vision,
-            @NotBlank String text,
-            @NotBlank String whisper) {
+            @NotBlank String text) {
     }
 }

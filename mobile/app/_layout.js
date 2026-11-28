@@ -23,6 +23,7 @@ export default function RootLayout() {
         {/* Scan results: no swipe-back, so a half-edited label isn't lost by accident. */}
         <Stack.Screen name="scan/label" options={{ gestureEnabled: false }} />
         <Stack.Screen name="scan/meal" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="describe" />
       </Stack>
     </>
   );

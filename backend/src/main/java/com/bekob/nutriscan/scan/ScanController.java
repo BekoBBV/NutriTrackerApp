@@ -4,6 +4,7 @@ import java.io.IOException;
 
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -11,8 +12,10 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.bekob.nutriscan.common.BadInputException;
 
+import jakarta.validation.Valid;
+
 /**
- * AI scanning endpoints: photos (and later voice) go in, structured food data comes out.
+ * AI scanning endpoints: photos or a typed description go in, structured food data comes out.
  *
  * <p>Every response says which Cloudflare Workers AI model(s) produced it.
  */
@@ -52,6 +55,19 @@ public class ScanController {
     public MealScanDto scanMeal(@RequestParam("image") MultipartFile image) throws IOException {
         Image img = validImage(image);
         return mealScanService.scanMeal(img.bytes(), img.mimeType());
+    }
+
+    /**
+     * Turns a typed description ("two eggs and a banana") into the same food list as a meal photo:
+     * Cloudflare text model (foods + estimated grams, USDA search terms, USDA pick). No calories.
+     * Replaces the planned voice input (Berk's decision, Phase 6).
+     *
+     * <p>Request: JSON {@code {"text": "..."}}, max 300 characters.
+     * <br>Response: same shape as {@code /meal}; {@code models.vision} is null, {@code models.text} is set.
+     */
+    @PostMapping(path = "/text", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public MealScanDto describeMeal(@Valid @RequestBody DescribeMealRequest request) {
+        return mealScanService.describeMeal(request.text().strip());
     }
 
     /** A non-empty file that really is an image (checked by its bytes, not by what the client claims). */

@@ -17,8 +17,8 @@ import com.bekob.nutriscan.nutrition.UsdaFood;
 import com.bekob.nutriscan.nutrition.UsdaMatcher;
 
 /**
- * Meal photo -> list of foods with estimated grams and the USDA entry each one will use.
- * Uses TWO Cloudflare models:
+ * Meal photo OR typed description -> list of foods with estimated grams and the USDA entry each
+ * one will use. The photo path uses TWO Cloudflare models:
  * <ol>
  *   <li>vision model: which foods are on the plate and roughly how many grams;</li>
  *   <li>text model: (a) turns each name into a USDA search term, (b) picks the best of the
@@ -49,6 +49,8 @@ public class MealScanService {
             """;
 
     static final String ESTIMATE_WARNING = "Gram amounts are AI estimates from the photo. Please check them before calculating.";
+    static final String TEXT_ESTIMATE_WARNING = "Gram amounts are AI estimates from your description. Please check them before calculating.";
+    static final String NO_FOOD_IN_TEXT = "No food found in this text. Name what you ate, e.g. \"two eggs and a banana\".";
     static final String MATCHED_BY_AI = "ai";
     static final String MATCHED_BY_RULE = "rule";
 
@@ -72,11 +74,41 @@ public class MealScanService {
         if (!meal.food() || meal.items().isEmpty()) {
             throw new BadInputException("No food recognized in the photo. Try a photo from above with the whole plate visible.");
         }
-        List<MealReading.Item> foods = meal.items();
-        List<String> names = foods.stream().map(MealReading.Item::name).toList();
-
         List<String> warnings = new ArrayList<>();
         warnings.add(ESTIMATE_WARNING);
+        Matched matched = matchToUsda(meal.items(), warnings);
+        return new MealScanDto(new MealScanDto.Models(read.model(), matched.textModel()), matched.items(),
+                List.copyOf(warnings));
+    }
+
+    /**
+     * Typed description ("two eggs and a banana") -> the same result as a meal photo, so the app
+     * reuses its meal screen. The text model replaces the vision model in step 1 (foods + grams);
+     * steps 2-4 are shared. There is no vision model, so {@code models.vision} is null.
+     */
+    public MealScanDto describeMeal(String text) {
+        // Step 1, text model: foods + estimated grams. No fallback: without it there is nothing to show.
+        TextParser.MealTextResult parsed = textParser.parseMealText(text);
+        if (parsed.foods().isEmpty()) {
+            throw new BadInputException(NO_FOOD_IN_TEXT);
+        }
+        List<MealReading.Item> foods = parsed.foods().stream()
+                .map(f -> new MealReading.Item(f.name(), f.grams()))
+                .toList();
+
+        List<String> warnings = new ArrayList<>();
+        warnings.add(TEXT_ESTIMATE_WARNING);
+        Matched matched = matchToUsda(foods, warnings);
+        return new MealScanDto(new MealScanDto.Models(null, parsed.model()), matched.items(), List.copyOf(warnings));
+    }
+
+    /** Result of steps 2-4: the items for the response and the text model that worked (or null). */
+    private record Matched(List<MealScanDto.Item> items, String textModel) {
+    }
+
+    /** Steps 2-4, shared by photo and text: USDA search terms, real USDA candidates, the AI's pick. */
+    private Matched matchToUsda(List<MealReading.Item> foods, List<String> warnings) {
+        List<String> names = foods.stream().map(MealReading.Item::name).toList();
         for (MealReading.Item food : foods) {
             if (food.estimatedGrams() == null) {
                 warnings.add("No weight estimate for \"" + food.name() + "\"; please enter the grams.");
@@ -122,7 +154,7 @@ public class MealScanService {
                     m.food() == null ? null : m.food().description(),
                     m.food() == null ? null : m.by()));
         }
-        return new MealScanDto(new MealScanDto.Models(read.model(), textModel), List.copyOf(items), List.copyOf(warnings));
+        return new Matched(List.copyOf(items), textModel);
     }
 
     /** One USDA food per meal item (food == null: no match), and how it was chosen. */

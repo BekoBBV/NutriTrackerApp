@@ -19,6 +19,7 @@ export const TIMEOUTS = {
   calculate: 60_000,
   labelScan: 90_000,
   mealScan: 180_000,
+  describe: 120_000, // text model 2-3 times + USDA, no photo upload
 };
 
 export const serverUrl = BASE_URL;
@@ -152,6 +153,11 @@ export function scanLabel(photo, onProgress) {
 
 export function scanMeal(photo, onProgress) {
   return upload('/api/scan/meal', photo, { timeout: TIMEOUTS.mealScan, onProgress });
+}
+
+/** Typed description ("two eggs and a banana") -> same shape as scanMeal; models.vision is null. */
+export function describeMeal(text) {
+  return request('/api/scan/text', { method: 'POST', body: { text }, timeout: TIMEOUTS.describe });
 }
 
 /**

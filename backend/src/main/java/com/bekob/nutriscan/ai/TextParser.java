@@ -4,10 +4,18 @@ import java.util.List;
 
 /**
  * Text-only language model tasks. Like {@link VisionProvider}, services depend on this
- * interface, not on Cloudflare. (Phase 6 adds parsing a spoken meal description.)
+ * interface, not on Cloudflare.
  */
 public interface TextParser {
 
+    /**
+     * Turns a typed meal description ("two eggs and a banana") into foods with ESTIMATED grams
+     * ("egg" 100, "banana" 120). Never calories: those come from USDA after the user confirms.
+     * Text that names no food gives an empty list.
+     *
+     * @return foods in the order they were mentioned, each food at most once, plus the model ID
+     */
+    MealTextResult parseMealText(String text);
     /**
      * Turns free food names ("roasted zucchini") into USDA-style search terms ("zucchini cooked").
      * Never adds amounts or calories.
@@ -37,5 +45,12 @@ public interface TextParser {
 
     /** @param picks one per question: index into its options, or -1 for "none fits" */
     record PickResult(List<Integer> picks, String model) {
+    }
+
+    /** @param grams estimated weight, or null if the model gave none */
+    record FoodAmount(String name, Integer grams) {
+    }
+
+    record MealTextResult(List<FoodAmount> foods, String model) {
     }
 }

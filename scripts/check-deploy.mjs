@@ -1,11 +1,11 @@
 // Checks a running NutriScan backend end to end: health, app key, label scan, meal scan,
-// calculate, logging, day view. Use it after every deploy and right before the defense.
+// typed meal description, calculate, logging, day view. Use it after every deploy and right before the defense.
 //
 //   node scripts/check-deploy.mjs https://nutriscan-api-xxxx.onrender.com
 //   node scripts/check-deploy.mjs http://localhost:8080
 //
 // The app key is read from .env (APP_KEY) or the APP_KEY environment variable; it is never printed.
-// Cost: one label scan + one meal scan, about 45 Cloudflare neurons (of 10,000 free per day).
+// Cost: one label scan + one meal scan + one typed description, about 70 Cloudflare neurons (of 10,000 free per day).
 // It logs one test entry and deletes it again at the end.
 import { readFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -88,12 +88,20 @@ const calc = await call("POST", "/api/nutrition/calculate", {
 check("calculate", calc.status === 200 && calc.json?.totals?.kcal > 0,
   `${calc.status} in ${calc.seconds}s, total ${calc.json?.totals?.kcal} kcal`);
 
-// 5. Log one entry (database write), read the day, delete it again.
+// 5. Typed description (Phase 6): text model only, same shape as the meal scan.
+const described = await call("POST", "/api/scan/text", { body: { text: "two eggs and a banana" } });
+const dItems = described.json?.items ?? [];
+check("typed description", described.status === 200 && dItems.length >= 2 && described.json?.models?.text
+    && !described.json?.models?.vision,
+  `${described.status} in ${described.seconds}s, ${dItems.map((i) => `${i.detectedName} ${i.estimatedGrams} g`).join(", ")}`);
+
+// 6. Log one entry (database write), read the day, delete it again. Source TEXT only exists
+//    after migration V2, so this also proves V2 ran on the server's database.
 const logged = await call("POST", "/api/log", {
-  body: { name: "check-deploy test entry", source: "MANUAL", mealType: "SNACK", amount: 100, unit: "g",
+  body: { name: "check-deploy test entry", source: "TEXT", mealType: "SNACK", amount: 100, unit: "g",
           per100: { kcal: 100, proteinG: 1, carbsG: 1, fatG: 1 } },
 });
-check("log entry (database write)", logged.status === 201 && logged.json?.kcal === 100, String(logged.status));
+check("log entry (database write, source TEXT = V2 applied)", logged.status === 201 && logged.json?.kcal === 100, String(logged.status));
 
 const day = await call("GET", "/api/log");
 const found = day.json?.meals?.some((m) => m.entries.some((e) => e.id === logged.json?.id));

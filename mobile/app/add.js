@@ -5,7 +5,8 @@ import { Feather } from '@expo/vector-icons';
 import { PhotoPermissionError, pickPhoto } from '../lib/image';
 import { colors, radius, space, TOUCH, type } from '../theme';
 
-// The "+" sheet. Only inputs that exist so far are listed (PLAN: Voice / Barcode / Manual come later).
+// The "+" sheet. Only inputs that exist so far are listed (Barcode / Manual come in Phase 7;
+// voice was replaced by "Describe it", Berk's decision in Phase 6).
 const INPUTS = [
   {
     key: 'label',
@@ -71,6 +72,18 @@ export default function AddSheet() {
           </View>
         </View>
       ))}
+      <Pressable
+        onPress={() => router.replace('/describe')}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.option, styles.describe, pressed && { opacity: 0.85 }]}
+      >
+        <Feather name="edit-3" size={20} color={colors.ink} />
+        <View style={{ flex: 1 }}>
+          <Text style={[type.bodyStrong, { color: colors.ink }]}>Describe it</Text>
+          <Text style={[type.small, { color: colors.paperMuted }]}>Type what you ate, the AI finds the foods</Text>
+        </View>
+        <Feather name="chevron-right" size={20} color={colors.ink} />
+      </Pressable>
     </View>
   );
 }
@@ -93,6 +106,7 @@ const styles = StyleSheet.create({
   sheet: { padding: space.xl, paddingBottom: space.xxl + space.l, gap: space.l, backgroundColor: colors.card },
   option: { backgroundColor: colors.paper, borderRadius: radius.card, padding: space.l, gap: space.m },
   optionHead: { flexDirection: 'row', alignItems: 'center', gap: space.m },
+  describe: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: TOUCH + 16 },
   buttons: { flexDirection: 'row', gap: space.s },
   source: {
     flex: 1,

@@ -24,7 +24,9 @@ import { blankItem, firstProblem, itemsFromScan, MAX_ITEMS, toCalculateItems, to
 
 export default function MealResultScreen() {
   const insets = useSafeAreaInsets();
-  const { uri } = useLocalSearchParams();
+  // Either a photo (uri) or a typed description (text, Phase 6): both end in the same list.
+  const { uri, text } = useLocalSearchParams();
+  const fromText = typeof text === 'string' && text.length > 0;
   const [phase, setPhase] = useState('uploading'); // uploading -> reading -> ready | error
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState(null);
@@ -41,10 +43,12 @@ export default function MealResultScreen() {
     setProgress(0);
     setError(null);
     try {
-      const result = await api.scanMeal({ uri, mimeType: 'image/jpeg' }, (p) => {
-        setProgress(p);
-        if (p >= 1) setPhase('reading');
-      });
+      const result = fromText
+        ? await api.describeMeal(text)
+        : await api.scanMeal({ uri, mimeType: 'image/jpeg' }, (p) => {
+            setProgress(p);
+            if (p >= 1) setPhase('reading');
+          });
       setScan(result);
       setItems(itemsFromScan(result));
       setPhase('ready');
@@ -52,29 +56,41 @@ export default function MealResultScreen() {
       setError(e);
       setPhase('error');
     }
-  }, [uri]);
+  }, [uri, text, fromText]);
 
   useEffect(() => {
-    if (startedFor.current === uri) return; // never spend AI quota twice for one photo
-    startedFor.current = uri;
+    const input = fromText ? `text:${text}` : uri;
+    if (startedFor.current === input) return; // never spend AI quota twice for one photo or text
+    startedFor.current = input;
     runScan();
-  }, [uri, runScan]);
+  }, [uri, text, fromText, runScan]);
 
   if (phase !== 'ready') {
     return (
       <View style={[styles.screen, { paddingTop: insets.top + space.s }]}>
         <TopBar onCancel={() => router.back()} />
         <View style={styles.waiting}>
-          {uri ? <Image source={{ uri }} style={styles.photo} accessibilityIgnoresInvertColors /> : null}
+          {fromText ? <Text style={[type.bodyStrong, styles.quote]}>“{text}”</Text> : null}
+          {!fromText && uri ? <Image source={{ uri }} style={styles.photo} accessibilityIgnoresInvertColors /> : null}
           {phase === 'error' ? (
             <>
               <ErrorBox error={error} onRetry={runScan} />
-              <PillButton label="Take another photo" variant="secondary" onPress={() => router.replace('/add')} />
+              {fromText ? (
+                <PillButton
+                  label="Edit description"
+                  variant="secondary"
+                  onPress={() => router.replace({ pathname: '/describe', params: { text } })}
+                />
+              ) : (
+                <PillButton label="Take another photo" variant="secondary" onPress={() => router.replace('/add')} />
+              )}
             </>
           ) : (
             <Loading
               label={
-                phase === 'reading'
+                fromText
+                  ? 'Finding the foods in your description and matching them to USDA. About 5 seconds.'
+                  : phase === 'reading'
                   ? 'Recognising the foods and matching them to USDA. About 10 seconds.'
                   : progress > 0
                     ? `Uploading photo ${Math.round(progress * 100)}%`
@@ -124,7 +140,11 @@ export default function MealResultScreen() {
   const add = async () => {
     setBusy('adding');
     setMessage(null);
-    const entries = toLogEntries(items, calc, { mealType, visionModel: scan.models.vision });
+    const entries = toLogEntries(items, calc, {
+      mealType,
+      source: fromText ? 'TEXT' : 'MEAL_PHOTO',
+      aiModel: fromText ? scan.models.text : scan.models.vision,
+    });
     const saved = [];
     for (const { key, entry } of entries) {
       try {
@@ -159,9 +179,11 @@ export default function MealResultScreen() {
           onCancel={() => router.back()}
           info={
             <InfoButton
-              title="How this meal was read"
+              title={fromText ? 'How your description was read' : 'How this meal was read'}
               lines={[
-                `Foods and grams recognised by ${scan.models.vision}`,
+                fromText
+                  ? `Foods and grams understood by ${scan.models.text}`
+                  : `Foods and grams recognised by ${scan.models.vision}`,
                 `USDA entries picked by ${scan.models.text}`,
                 'Nutrition values from USDA FoodData Central, calculated on the server. The AI never sets calories.',
               ]}
@@ -169,12 +191,13 @@ export default function MealResultScreen() {
           }
         />
         <Text style={[type.title, { color: colors.text }]}>Your meal</Text>
+        {fromText ? <Text style={[type.body, { color: colors.muted }]}>“{text}”</Text> : null}
         <Text style={[type.small, { color: colors.orange }]}>● Grams are an AI estimate. Check them before adding.</Text>
 
         <View style={styles.list}>
           {items.length === 0 ? (
             <Text style={[type.small, { color: colors.muted, padding: space.l }]}>
-              No food recognised on this photo. Add the foods yourself.
+              No food recognised. Add the foods yourself.
             </Text>
           ) : null}
           {items.map((it, i) => {
@@ -324,6 +347,7 @@ const styles = StyleSheet.create({
   cancel: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: TOUCH },
   waiting: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.l, padding: space.xl },
   photo: { width: 200, height: 200, borderRadius: radius.label, opacity: 0.9 },
+  quote: { color: colors.text, textAlign: 'center', fontSize: 20 },
 
   list: { backgroundColor: colors.card, borderRadius: radius.card, paddingHorizontal: space.l },
   item: { flexDirection: 'row', alignItems: 'center', gap: space.s, paddingVertical: space.m },

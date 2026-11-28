@@ -1,4 +1,4 @@
-import { blankItem, firstProblem, itemsFromScan, toCalculateItems, toLogEntries } from '../lib/meal';
+import { blankItem, cleanDescription, firstProblem, itemsFromScan, toCalculateItems, toLogEntries } from '../lib/meal';
 
 const scan = {
   models: { vision: '@cf/google/gemma-4-26b-a4b-it', text: '@cf/mistralai/mistral-small-3.1-24b-instruct' },
@@ -51,7 +51,7 @@ describe('toLogEntries', () => {
     const per100 = { kcal: 129, proteinG: 2.7, carbsG: 28, fatG: 0.3, sugarG: null };
     const calc = { items: [{ found: true, grams: 200, usdaFdcId: 2708408, per100 }, { found: false, grams: 80 }] };
 
-    const entries = toLogEntries(items, calc, { mealType: 'LUNCH', visionModel: scan.models.vision });
+    const entries = toLogEntries(items, calc, { mealType: 'LUNCH', aiModel: scan.models.vision });
 
     expect(entries).toHaveLength(1);
     expect(entries[0].key).toBe(items[0].key);
@@ -67,5 +67,24 @@ describe('toLogEntries', () => {
       unit: 'g',
       per100,
     });
+  });
+});
+
+describe('typed description (Phase 6)', () => {
+  it('logs TEXT entries with the text model', () => {
+    const items = itemsFromScan({ items: [{ detectedName: 'egg', searchTerm: 'egg boiled', estimatedGrams: 100, usdaFdcId: 1 }] });
+    const calc = { items: [{ found: true, grams: 100, usdaFdcId: 1, per100: { kcal: 155 } }] };
+
+    const [{ entry }] = toLogEntries(items, calc, { mealType: 'BREAKFAST', aiModel: scan.models.text, source: 'TEXT' });
+
+    expect(entry.source).toBe('TEXT');
+    expect(entry.aiModel).toBe('@cf/mistralai/mistral-small-3.1-24b-instruct');
+    expect(entry.name).toBe('Egg');
+  });
+
+  it('turns line breaks into spaces and cuts at 300 characters', () => {
+    expect(cleanDescription('two eggs\nand   a banana\t ')).toBe('two eggs and a banana');
+    expect(cleanDescription('x'.repeat(400))).toHaveLength(300);
+    expect(cleanDescription(null)).toBe('');
   });
 });

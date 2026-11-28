@@ -1,0 +1,54 @@
+{
+  "id": "chatcmpl-96bacb47-cdcb-4eca-9a74-86095ff39620",
+  "object": "chat.completion",
+  "created": 1795874839,
+  "model": "@cf/mistralai/mistral-small-3.1-24b-v2",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\n\"foods\": [\n  {\"name\": \"egg\", \"grams\": 100},\n  {\"name\": \"banana\", \"grams\": 120}\n  ]\n}",
+        "refusal": null,
+        "annotations": null,
+        "audio": null,
+        "function_call": null,
+        "reasoning": null
+      },
+      "logprobs": null,
+      "finish_reason": "stop",
+      "stop_reason": null,
+      "token_ids": null,
+      "routed_experts": null
+    }
+  ],
+  "service_tier": null,
+  "usage": {
+    "prompt_tokens": 219,
+    "completion_tokens": 41,
+    "total_tokens": 260,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "neurons": 9.05085277557373
+  },
+  "prompt_logprobs": null,
+  "prompt_token_ids": null,
+  "prompt_text": null,
+  "kv_transfer_params": null,
+  "ec_transfer_params": null,
+  "metrics": null,
+  "response": {
+    "foods": [
+      {
+        "name": "egg",
+        "grams": 100
+      },
+      {
+        "name": "banana",
+        "grams": 120
+      }
+    ]
+  },
+  "tool_calls": []
+}
