@@ -21,6 +21,9 @@ import {
   remainingText,
 } from '../../lib/format';
 
+// Onboarding is offered once per app start, only if the profile says it was never completed or skipped.
+let onboardingChecked = false;
+
 const TODAY_HEADER = () =>
   new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
 
@@ -56,6 +59,18 @@ export default function TodayScreen() {
       setLoading(false);
       setRefreshing(false);
     }
+  }, []);
+
+  useEffect(() => {
+    if (onboardingChecked) return;
+    onboardingChecked = true;
+    api.getProfile()
+      .then((p) => {
+        if (!p.onboardingDone) router.push('/onboarding');
+      })
+      .catch(() => {
+        onboardingChecked = false; // e.g. server asleep: try again next time Today mounts
+      });
   }, []);
 
   // Reload every time the tab comes into view (PLAN: Today reloads with useFocusEffect).

@@ -3,6 +3,12 @@ package com.bekob.nutriscan.profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.bekob.nutriscan.common.BadInputException;
+
+/**
+ * The single profile row. Changing the loaded entity inside a transaction is enough: Hibernate
+ * notices the change ("dirty checking") and writes an UPDATE at commit; no explicit save() needed.
+ */
 @Service
 public class ProfileService {
 
@@ -17,34 +23,81 @@ public class ProfileService {
         return toDto(load());
     }
 
-    /** Daily water goal in ml (Phase 7b) for the water card. */
-    @Transactional(readOnly = true)
-    public int dailyWaterGoalMl() {
-        return load().getDailyWaterGoalMl();
-    }
-
     /** Daily kcal goal for the Today and Week screens. */
     @Transactional(readOnly = true)
     public int dailyKcalGoal() {
         return load().getDailyKcalGoal();
     }
 
-    /**
-     * Inside a transaction, changing the loaded entity is enough: Hibernate notices the change
-     * ("dirty checking") and writes an UPDATE at commit. No explicit save() needed.
-     */
-    @Transactional
-    public ProfileDto update(ProfileDto request) {
-        UserProfile profile = load();
-        profile.setDailyKcalGoal(request.dailyKcalGoal());
-        if (request.dailyWaterGoalMl() != null) {
-            profile.setDailyWaterGoalMl(request.dailyWaterGoalMl());
-        }
-        return toDto(profile);
+    /** Daily water goal in ml (Phase 7b) for the water card. */
+    @Transactional(readOnly = true)
+    public int dailyWaterGoalMl() {
+        return load().getDailyWaterGoalMl();
     }
 
-    private static ProfileDto toDto(UserProfile p) {
-        return new ProfileDto(p.getDailyKcalGoal(), p.getDailyWaterGoalMl());
+    /**
+     * Goals typed in Settings. A kcal goal different from the calculated one marks the goal as
+     * "set by you", so later body changes don't overwrite it; typing exactly the suggestion un-marks it.
+     */
+    @Transactional
+    public ProfileDto updateGoals(ProfileDto.Goals request) {
+        UserProfile p = load();
+        p.setDailyKcalGoal(request.dailyKcalGoal());
+        if (request.dailyWaterGoalMl() != null) {
+            p.setDailyWaterGoalMl(request.dailyWaterGoalMl());
+        }
+        if (p.hasBody()) {
+            p.setGoalOverridden(request.dailyKcalGoal() != p.calculation().suggestedKcal());
+        }
+        return toDto(p);
+    }
+
+    /**
+     * Body data from onboarding or Settings. The kcal goal follows the calculation unless the user
+     * set their own; the water goal is suggested once, at the first onboarding, and is theirs after that.
+     */
+    @Transactional
+    public ProfileDto saveBody(ProfileDto.Body b) {
+        UserProfile p = load();
+        boolean firstTime = !p.hasBody();
+        p.setBody(b.sex(), b.age(), b.heightCm(), b.weightKg(), b.activityLevel(), b.goalType());
+        p.setOnboardingDone(true);
+        GoalCalculator.Result result = p.calculation();
+        if (!p.isGoalOverridden()) {
+            p.setDailyKcalGoal(result.suggestedKcal());
+        }
+        if (firstTime) {
+            p.setDailyWaterGoalMl(result.suggestedWaterMl());
+        }
+        return toDto(p);
+    }
+
+    /** "Skip" in onboarding: keep the current goal, don't ask again. */
+    @Transactional
+    public ProfileDto skipOnboarding() {
+        UserProfile p = load();
+        p.setOnboardingDone(true);
+        return toDto(p);
+    }
+
+    /** "Use calculated goal" in Settings. */
+    @Transactional
+    public ProfileDto useCalculatedGoal() {
+        UserProfile p = load();
+        if (!p.hasBody()) {
+            throw new BadInputException("Enter your body data first, then the goal can be calculated.");
+        }
+        p.setGoalOverridden(false);
+        p.setDailyKcalGoal(p.calculation().suggestedKcal());
+        return toDto(p);
+    }
+
+    static ProfileDto toDto(UserProfile p) {
+        ProfileDto.Body body = p.hasBody()
+                ? new ProfileDto.Body(p.getSex(), p.getAge(), p.getHeightCm(), p.getWeightKg(), p.getActivityLevel(), p.getGoalType())
+                : null;
+        return new ProfileDto(p.getDailyKcalGoal(), p.getDailyWaterGoalMl(), p.isOnboardingDone(), p.isGoalOverridden(),
+                body, p.hasBody() ? p.calculation() : null);
     }
 
     private UserProfile load() {

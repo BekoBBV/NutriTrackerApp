@@ -161,6 +161,20 @@ export function updateProfile(dailyKcalGoal, dailyWaterGoalMl) {
   return request('/api/profile', { method: 'PUT', body: { dailyKcalGoal, dailyWaterGoalMl }, timeout: TIMEOUTS.write });
 }
 
+/** Body data (onboarding / Settings) -> profile with the calculated goal and its explanation. */
+export function saveBody(body) {
+  return request('/api/profile/body', { method: 'PUT', body, timeout: TIMEOUTS.write });
+}
+
+export function skipOnboarding() {
+  return request('/api/profile/onboarding/skip', { method: 'POST', timeout: TIMEOUTS.write });
+}
+
+/** From "set by you" back to the calculated kcal goal. */
+export function useCalculatedGoal() {
+  return request('/api/profile/goal/calculated', { method: 'POST', timeout: TIMEOUTS.write });
+}
+
 export function scanLabel(photo, onProgress) {
   return upload('/api/scan/label', photo, { timeout: TIMEOUTS.labelScan, onProgress });
 }

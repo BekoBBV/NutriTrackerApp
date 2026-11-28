@@ -137,5 +137,15 @@ if (drink.json?.id) {
   check("water undo", undo.status === 204, String(undo.status));
 }
 
+// 10. Profile with body data (Phase 7c, migration V4). Read-only on purpose: saving body data here
+//     would change Berk's real goal. One invalid request proves the new endpoint and its limits.
+const prof = await call("GET", "/api/profile");
+check("profile (V4 applied)", prof.status === 200 && typeof prof.json?.onboardingDone === "boolean",
+  `${prof.status}, goal ${prof.json?.dailyKcalGoal} kcal, onboarding done: ${prof.json?.onboardingDone}`);
+const badBody = await call("PUT", "/api/profile/body", {
+  body: { sex: "MALE", age: 12, heightCm: 180, weightKg: 75, activityLevel: "MODERATE", goalType: "LOSE" },
+});
+check("body data limits (age 12 -> 400)", badBody.status === 400, `${badBody.status} ${badBody.json?.message ?? ""}`);
+
 console.log(`\n${failures === 0 ? "ALL CHECKS PASSED" : failures + " CHECK(S) FAILED"}`);
 process.exit(failures === 0 ? 0 : 1);

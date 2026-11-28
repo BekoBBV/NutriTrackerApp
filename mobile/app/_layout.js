@@ -27,6 +27,8 @@ export default function RootLayout() {
         <Stack.Screen name="scan/barcode" />
         <Stack.Screen name="product" options={{ gestureEnabled: false }} />
         <Stack.Screen name="search" />
+        {/* Onboarding covers the whole screen and can't be swiped away: Skip is the way out. */}
+        <Stack.Screen name="onboarding" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
       </Stack>
     </>
   );

@@ -1,12 +1,14 @@
 import { useCallback, useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import * as api from '../../api';
 import PillButton from '../../components/PillButton';
 import { ErrorBox, Loading } from '../../components/ScreenState';
 import { colors, radius, space, type } from '../../theme';
+import { formatKcal } from '../../lib/format';
+import { ACTIVITIES, GOALS } from '../../lib/onboarding';
 
 // Same limits as the backend's ProfileDto (800-6000), checked here so the message is instant.
 const GOAL_MIN = 800;
@@ -25,15 +27,20 @@ export default function SettingsScreen() {
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState(null);
   const [server, setServer] = useState({ state: 'idle' });
+  const [profile, setProfile] = useState(null); // body data + calculation (Phase 7c)
+
+  const applyProfile = (p) => {
+    setProfile(p);
+    setSavedGoal(p.dailyKcalGoal);
+    setGoalText(String(p.dailyKcalGoal));
+    setSavedWater(p.dailyWaterGoalMl);
+    setWaterText(String(p.dailyWaterGoalMl));
+  };
 
   const loadProfile = useCallback(async () => {
     setLoadError(null);
     try {
-      const profile = await api.getProfile();
-      setSavedGoal(profile.dailyKcalGoal);
-      setGoalText(String(profile.dailyKcalGoal));
-      setSavedWater(profile.dailyWaterGoalMl);
-      setWaterText(String(profile.dailyWaterGoalMl));
+      applyProfile(await api.getProfile());
     } catch (e) {
       setLoadError(e);
     }
@@ -67,9 +74,7 @@ export default function SettingsScreen() {
     setSaving(true);
     setSaveMessage(null);
     try {
-      const profile = await api.updateProfile(goal, water);
-      setSavedGoal(profile.dailyKcalGoal);
-      setSavedWater(profile.dailyWaterGoalMl);
+      applyProfile(await api.updateProfile(goal, water));
       setSaveMessage({ ok: true, text: 'Goals saved' });
     } catch (e) {
       setSaveMessage({ ok: false, text: e.message });
@@ -77,6 +82,22 @@ export default function SettingsScreen() {
       setSaving(false);
     }
   };
+
+  const useCalculated = async () => {
+    setSaving(true);
+    setSaveMessage(null);
+    try {
+      applyProfile(await api.useCalculatedGoal());
+      setSaveMessage({ ok: true, text: 'Using the calculated goal' });
+    } catch (e) {
+      setSaveMessage({ ok: false, text: e.message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const calc = profile?.calculation;
+  const body = profile?.body;
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.screen}>
@@ -109,8 +130,17 @@ export default function SettingsScreen() {
                 <Text style={[type.bodyStrong, { color: colors.ink }]}>kcal</Text>
               </View>
               <Text style={[type.small, { color: goalValid ? colors.paperMuted : '#B3261E' }]}>
-                {goalValid ? 'Between 800 and 6,000 kcal a day' : 'Enter a goal between 800 and 6,000 kcal'}
+                {!goalValid
+                  ? 'Enter a goal between 800 and 6,000 kcal'
+                  : calc
+                    ? profile.goalOverridden
+                      ? `Your own goal · calculated: ${formatKcal(calc.suggestedKcal)} kcal`
+                      : 'Calculated from your body data'
+                    : 'Between 800 and 6,000 kcal a day'}
               </Text>
+              {calc && profile.goalOverridden ? (
+                <PillButton label="Use calculated goal" variant="secondary" onPress={useCalculated} busy={saving} style={styles.save} />
+              ) : null}
               <Text style={[type.smallStrong, { color: colors.ink, marginTop: space.m }]}>Water goal</Text>
               <View style={styles.goalRow}>
                 <TextInput
@@ -138,6 +168,37 @@ export default function SettingsScreen() {
             </>
           )}
         </View>
+
+        {profile ? (
+          <View style={styles.card}>
+            <Text style={[type.smallStrong, { color: colors.text }]}>Your body</Text>
+            {body ? (
+              <>
+                <Text style={[type.small, { color: colors.muted }]}>
+                  {body.sex === 'MALE' ? 'Male' : 'Female'} · {body.age} years · {body.heightCm} cm · {body.weightKg} kg
+                </Text>
+                <Text style={[type.small, { color: colors.muted }]}>
+                  {ACTIVITIES.find((a) => a.value === body.activityLevel)?.label} ·{' '}
+                  {GOALS.find((g) => g.value === body.goalType)?.label}
+                </Text>
+                {calc.steps.map((line) => (
+                  <Text key={line} style={[type.caption, { color: colors.muted }]}>
+                    {line}
+                  </Text>
+                ))}
+              </>
+            ) : (
+              <Text style={[type.small, { color: colors.muted }]}>
+                Enter age, height, weight and activity to get a calculated goal.
+              </Text>
+            )}
+            <PillButton
+              label={body ? 'Update body data' : 'Calculate my goal'}
+              variant="secondary"
+              onPress={() => router.push('/onboarding?edit=1')}
+            />
+          </View>
+        ) : null}
 
         <View style={styles.card}>
           <Text style={[type.smallStrong, { color: colors.text }]}>Server</Text>
