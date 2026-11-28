@@ -236,7 +236,7 @@ export default function TodayScreen() {
   );
 }
 
-/** White "facts" card: grams per macro and one split bar of where today's kcal came from. */
+/** Dark "facts" card: grams per macro in its color and one split bar of where today's kcal came from. */
 function Macros({ totals }) {
   // kcal share per macro (4 / 4 / 9 kcal per gram): shows the mix without inventing targets.
   const parts = [
@@ -253,9 +253,9 @@ function Macros({ totals }) {
           <View key={p.key}>
             <View style={styles.macroLabel}>
               <View style={[styles.dot, { backgroundColor: p.color }]} />
-              <Text style={[type.caption, { color: colors.ink }]}>{p.key}</Text>
+              <Text style={[type.caption, { color: colors.muted }]}>{p.key}</Text>
             </View>
-            <Text style={[type.figure, { color: colors.ink }]}>{formatGrams(p.grams)}</Text>
+            <Text style={[type.figure, { color: p.color }]}>{formatGrams(p.grams)}</Text>
           </View>
         ))}
       </View>
@@ -263,7 +263,7 @@ function Macros({ totals }) {
         {sum > 0 ? (
           parts.map((p) => <View key={p.key} style={{ flex: p.kcal / sum, backgroundColor: p.color }} />)
         ) : (
-          <View style={{ flex: 1, backgroundColor: colors.paperEmpty }} />
+          <View style={{ flex: 1, backgroundColor: colors.surface }} />
         )}
       </View>
     </View>
@@ -306,7 +306,7 @@ const styles = StyleSheet.create({
     marginTop: space.m,
   },
   macros: {
-    backgroundColor: colors.paper,
+    backgroundColor: colors.card,
     borderRadius: radius.card,
     marginHorizontal: space.m,
     marginTop: space.m,

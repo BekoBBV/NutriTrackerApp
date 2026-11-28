@@ -23,9 +23,9 @@ export default function InfoButton({ title, lines, color = colors.muted }) {
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)} accessibilityLabel="Close">
           <View style={styles.sheet}>
-            <Text style={[type.bodyStrong, { color: colors.ink }]}>{title}</Text>
+            <Text style={[type.bodyStrong, { color: colors.text }]}>{title}</Text>
             {lines.map((line) => (
-              <Text key={line} style={[type.small, { color: colors.paperMuted }]}>
+              <Text key={line} style={[type.small, { color: colors.muted }]}>
                 {line}
               </Text>
             ))}
@@ -39,5 +39,5 @@ export default function InfoButton({ title, lines, color = colors.muted }) {
 const styles = StyleSheet.create({
   button: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
   backdrop: { flex: 1, backgroundColor: colors.backdrop, justifyContent: 'center', padding: space.xl },
-  sheet: { backgroundColor: colors.paper, borderRadius: radius.label, padding: space.l + 4, gap: space.s },
+  sheet: { backgroundColor: colors.card, borderRadius: radius.label, padding: space.l + 4, gap: space.s },
 });

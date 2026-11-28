@@ -133,8 +133,13 @@ export default function WeekScreen() {
             <Tile
               value={week.averageProteinG != null ? formatGrams(week.averageProteinG) : '–'}
               label="avg protein"
+              color={colors.protein}
             />
-            <Tile value={String(chart.daysOver)} label={chart.daysOver === 1 ? 'day over goal' : 'days over goal'} />
+            <Tile
+              value={String(chart.daysOver)}
+              label={chart.daysOver === 1 ? 'day over goal' : 'days over goal'}
+              color={chart.daysOver > 0 ? barColors.over : barColors.within}
+            />
           </View>
           {error ? <Text style={[type.small, { color: colors.orange }]}>Couldn’t refresh: {error.message}</Text> : null}
         </>
@@ -152,11 +157,12 @@ function Legend({ color, label }) {
   );
 }
 
-function Tile({ value, label }) {
+/** Dark stat tile; the number takes its topic color (same colors as the bars and Today's macros). */
+function Tile({ value, label, color }) {
   return (
     <View style={styles.tile}>
-      <Text style={[type.figure, { color: colors.ink, fontSize: 28 }]}>{value}</Text>
-      <Text style={[type.caption, { color: colors.ink }]}>{label}</Text>
+      <Text style={[type.figure, { color, fontSize: 28 }]}>{value}</Text>
+      <Text style={[type.caption, { color: colors.muted }]}>{label}</Text>
     </View>
   );
 }
@@ -182,5 +188,5 @@ const styles = StyleSheet.create({
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },
   tiles: { flexDirection: 'row', gap: space.m - 2, marginTop: space.s },
-  tile: { flex: 1, backgroundColor: colors.paper, borderRadius: radius.card, padding: space.m + 2, alignItems: 'center' },
+  tile: { flex: 1, backgroundColor: colors.card, borderRadius: radius.card, padding: space.m + 2, alignItems: 'center' },
 });

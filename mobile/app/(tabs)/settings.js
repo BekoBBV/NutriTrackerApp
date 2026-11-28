@@ -108,11 +108,11 @@ export default function SettingsScreen() {
         <Text style={[type.title, { color: colors.text }]}>Settings</Text>
 
         <View style={styles.paper}>
-          <Text style={[type.smallStrong, { color: colors.ink }]}>Daily goal</Text>
+          <Text style={[type.smallStrong, { color: colors.text }]}>Daily goal</Text>
           {loadError ? (
             <ErrorBox error={loadError} onRetry={loadProfile} />
           ) : savedGoal == null ? (
-            <Loading color={colors.ink} />
+            <Loading color={colors.text} />
           ) : (
             <>
               <View style={styles.goalRow}>
@@ -127,9 +127,9 @@ export default function SettingsScreen() {
                   style={[type.display, styles.goalInput]}
                   accessibilityLabel="Daily kcal goal"
                 />
-                <Text style={[type.bodyStrong, { color: colors.ink }]}>kcal</Text>
+                <Text style={[type.bodyStrong, { color: colors.text }]}>kcal</Text>
               </View>
-              <Text style={[type.small, { color: goalValid ? colors.paperMuted : colors.dangerOnPaper }]}>
+              <Text style={[type.small, { color: goalValid ? colors.muted : colors.danger }]}>
                 {!goalValid
                   ? 'Enter a goal between 800 and 6,000 kcal'
                   : calc
@@ -141,7 +141,7 @@ export default function SettingsScreen() {
               {calc && profile.goalOverridden ? (
                 <PillButton label="Use calculated goal" variant="secondary" onPress={applyCalculatedGoal} busy={saving} style={styles.save} />
               ) : null}
-              <Text style={[type.smallStrong, { color: colors.ink, marginTop: space.m }]}>Water goal</Text>
+              <Text style={[type.smallStrong, { color: colors.text, marginTop: space.m }]}>Water goal</Text>
               <View style={styles.goalRow}>
                 <TextInput
                   value={waterText}
@@ -154,14 +154,14 @@ export default function SettingsScreen() {
                   style={[type.figure, styles.waterInput]}
                   accessibilityLabel="Daily water goal in millilitres"
                 />
-                <Text style={[type.bodyStrong, { color: colors.ink }]}>ml</Text>
+                <Text style={[type.bodyStrong, { color: colors.text }]}>ml</Text>
               </View>
-              <Text style={[type.small, { color: waterValid ? colors.paperMuted : colors.dangerOnPaper }]}>
+              <Text style={[type.small, { color: waterValid ? colors.muted : colors.danger }]}>
                 {waterValid ? 'Between 500 and 6,000 ml a day' : 'Enter a water goal between 500 and 6,000 ml'}
               </Text>
               <PillButton label="Save goals" onPress={save} busy={saving} disabled={!changed} style={styles.save} />
               {saveMessage ? (
-                <Text style={[type.smallStrong, { color: saveMessage.ok ? colors.ink : colors.dangerOnPaper }]}>
+                <Text style={[type.smallStrong, { color: saveMessage.ok ? colors.text : colors.danger }]}>
                   {saveMessage.text}
                 </Text>
               ) : null}
@@ -234,10 +234,10 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { paddingHorizontal: space.m, paddingBottom: space.xxl, gap: space.m },
-  paper: { backgroundColor: colors.paper, borderRadius: radius.card, padding: space.l + 4, gap: space.s },
+  paper: { backgroundColor: colors.card, borderRadius: radius.card, padding: space.l + 4, gap: space.s },
   goalRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
-  goalInput: { color: colors.ink, minWidth: 160, padding: 0 },
-  waterInput: { color: colors.ink, minWidth: 90, padding: 0 },
+  goalInput: { color: colors.lime, minWidth: 160, padding: 0 },
+  waterInput: { color: colors.water, minWidth: 90, padding: 0 },
   save: { marginTop: space.s },
   card: { backgroundColor: colors.card, borderRadius: radius.card, padding: space.l + 4, gap: space.s },
 });

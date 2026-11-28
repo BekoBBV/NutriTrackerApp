@@ -50,10 +50,10 @@ export default function AddSheet() {
       {INPUTS.map((input) => (
         <View key={input.key} style={styles.option}>
           <View style={styles.optionHead}>
-            <Feather name={input.icon} size={20} color={colors.ink} />
+            <Feather name={input.icon} size={20} color={colors.text} />
             <View style={{ flex: 1 }}>
-              <Text style={[type.bodyStrong, { color: colors.ink }]}>{input.title}</Text>
-              <Text style={[type.small, { color: colors.paperMuted }]}>{input.note}</Text>
+              <Text style={[type.bodyStrong, { color: colors.text }]}>{input.title}</Text>
+              <Text style={[type.small, { color: colors.muted }]}>{input.note}</Text>
             </View>
           </View>
           <View style={styles.buttons}>
@@ -79,7 +79,7 @@ export default function AddSheet() {
   );
 }
 
-/** A one-tap input: a white row that replaces the sheet with its screen. */
+/** A one-tap input: a grey row that replaces the sheet with its screen. */
 function RowOption({ icon, title, note, route }) {
   return (
     <Pressable
@@ -87,12 +87,12 @@ function RowOption({ icon, title, note, route }) {
       accessibilityRole="button"
       style={({ pressed }) => [styles.option, styles.row, pressed && { opacity: 0.85 }]}
     >
-      <Feather name={icon} size={20} color={colors.ink} />
+      <Feather name={icon} size={20} color={colors.text} />
       <View style={{ flex: 1 }}>
-        <Text style={[type.bodyStrong, { color: colors.ink }]}>{title}</Text>
-        <Text style={[type.small, { color: colors.paperMuted }]}>{note}</Text>
+        <Text style={[type.bodyStrong, { color: colors.text }]}>{title}</Text>
+        <Text style={[type.small, { color: colors.muted }]}>{note}</Text>
       </View>
-      <Feather name="chevron-right" size={20} color={colors.ink} />
+      <Feather name="chevron-right" size={20} color={colors.text} />
     </Pressable>
   );
 }
@@ -113,7 +113,7 @@ function SourceButton({ icon, label, busy, onPress }) {
 
 const styles = StyleSheet.create({
   sheet: { padding: space.xl, paddingBottom: space.xxl + space.l, gap: space.m, backgroundColor: colors.card },
-  option: { backgroundColor: colors.paper, borderRadius: radius.card, padding: space.l, gap: space.m },
+  option: { backgroundColor: colors.surface, borderRadius: radius.card, padding: space.l, gap: space.m },
   optionHead: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: TOUCH + 12, paddingVertical: space.m },
   buttons: { flexDirection: 'row', gap: space.s },
@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
     gap: space.s,
     minHeight: TOUCH + 4,
     borderRadius: radius.pill,
-    backgroundColor: colors.ink,
+    backgroundColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
   },

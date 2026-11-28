@@ -1,15 +1,18 @@
-// Design tokens (design v2.1, approved by Berk 2026-11-28). Screens never hardcode colors or sizes.
+// Design tokens (design v2.2 "B1", approved by Berk 2026-11-28). Screens never hardcode colors or sizes.
 //
 // The rule behind the colors — each surface type has one job:
 //   status color (lime / yellow / orange) = how today is going: only the big kcal card and the week bars
-//   white "paper"                         = facts: macros, week stats, the scanned nutrition label
-//   black / dark cards                    = lists and chrome
-// Lime outside the status card marks the main action only (+ button, Add button).
+//   greyish-black cards + COLORED TEXT     = facts; the text color names the topic (see "topic colors")
+//   white "paper"                          = only the scanned nutrition label (it imitates the printed one)
+// Lime outside the status card marks kcal and the main action (+ button, Add button).
 
 export const colors = {
   bg: '#000000', // true black: matches the reference and is cheapest on OLED iPhone screens
-  card: '#161616',
-  surface: '#232323', // chips, inputs, steppers
+  card: '#1A1A1C', // greyish black (v2.2: replaces the white fact cards)
+  surface: '#2A2A2D', // chips, inputs, steppers, tiles inside a card
+  // Topic colors (v2.2): only for text, icons and small marks, never as card backgrounds.
+  water: '#7CC8FF',
+  body: '#D2C4FF',
   hairline: 'rgba(255,255,255,0.08)',
   text: '#FFFFFF',
   muted: '#8C8C8C',
@@ -19,10 +22,10 @@ export const colors = {
   lime: '#B8F15C',
   orange: '#F7A23B',
   danger: '#FF7A6B',
-  // Macro split shades on paper: black -> grey -> light grey (one hue, so the bar reads as one chart).
-  protein: '#000000',
-  carbs: '#6B6B6B',
-  fat: '#C4C4C4',
+  // Macro colors (v2.2): one per macro, readable on the dark cards (contrast > 7:1 on card).
+  protein: '#FF8FA3',
+  carbs: '#FFC857',
+  fat: '#6EE7C8',
   // Details on white paper cards and chrome (PLAN: no color codes in screens).
   paperPlaceholder: '#9A9A9A', // placeholder text on paper
   paperLine: '#BDBDBD', // underline = "tap to correct this value"

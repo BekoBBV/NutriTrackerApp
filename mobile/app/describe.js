@@ -38,7 +38,7 @@ export default function DescribeScreen() {
             value={text}
             onChangeText={setText}
             placeholder="two eggs, a slice of toast and a banana"
-            placeholderTextColor={colors.paperPlaceholder}
+            placeholderTextColor={colors.muted}
             multiline
             autoFocus
             maxLength={MAX_DESCRIPTION}
@@ -62,8 +62,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   topBar: { paddingHorizontal: space.l },
   body: { flex: 1, paddingHorizontal: space.l, gap: space.m },
-  paper: { backgroundColor: colors.paper, borderRadius: radius.card, padding: space.l + 2, marginTop: space.s },
-  input: { minHeight: 140, fontSize: 22, fontWeight: '700', color: colors.ink, textAlignVertical: 'top', padding: 0 },
-  counter: { color: colors.paperMuted, alignSelf: 'flex-end' },
+  paper: { backgroundColor: colors.card, borderRadius: radius.card, padding: space.l + 2, marginTop: space.s },
+  input: { minHeight: 140, fontSize: 22, fontWeight: '700', color: colors.text, textAlignVertical: 'top', padding: 0 },
+  counter: { color: colors.muted, alignSelf: 'flex-end' },
   footer: { paddingHorizontal: space.l, paddingTop: space.s },
 });

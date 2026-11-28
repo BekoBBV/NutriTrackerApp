@@ -159,13 +159,13 @@ export default function OnboardingScreen() {
             ) : null}
           </View>
           <View style={styles.paper}>
-            <Text style={[type.smallStrong, { color: colors.ink }]}>How it’s calculated</Text>
+            <Text style={[type.smallStrong, { color: colors.body }]}>How it’s calculated</Text>
             {result.calculation.steps.map((line) => (
-              <Text key={line} style={[type.small, { color: colors.ink }]}>
+              <Text key={line} style={[type.small, { color: colors.text }]}>
                 {line}
               </Text>
             ))}
-            <Text style={[type.caption, { color: colors.paperMuted }]}>
+            <Text style={[type.caption, { color: colors.muted }]}>
               Water goal set to {formatKcal(result.dailyWaterGoalMl)} ml. Both can be changed in Settings.
             </Text>
           </View>
@@ -243,20 +243,20 @@ function NumberRow({ label, unit, value, onChange, decimal }) {
   );
 }
 
-/** A choice row: white "paper" when selected, dark otherwise. */
+/** A choice row: lavender outline and check when selected (body topic color), dark otherwise. */
 function Option({ label, note, selected, onPress }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ selected }}
-      style={({ pressed }) => [styles.option, { backgroundColor: selected ? colors.paper : colors.card }, pressed && { opacity: 0.85 }]}
+      style={({ pressed }) => [styles.option, { backgroundColor: selected ? colors.surface : colors.card, borderColor: selected ? colors.body : 'transparent' }, pressed && { opacity: 0.85 }]}
     >
       <View style={{ flex: 1 }}>
-        <Text style={[type.bodyStrong, { color: selected ? colors.ink : colors.text }]}>{label}</Text>
-        <Text style={[type.small, { color: selected ? colors.paperMuted : colors.muted }]}>{note}</Text>
+        <Text style={[type.bodyStrong, { color: colors.text }]}>{label}</Text>
+        <Text style={[type.small, { color: colors.muted }]}>{note}</Text>
       </View>
-      {selected ? <Feather name="check" size={20} color={colors.ink} /> : null}
+      {selected ? <Feather name="check" size={20} color={colors.body} /> : null}
     </Pressable>
   );
 }
@@ -278,9 +278,9 @@ const styles = StyleSheet.create({
   },
   numberBox: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
   numberInput: { color: colors.text, minWidth: 70, textAlign: 'right', padding: 0 },
-  option: { flexDirection: 'row', alignItems: 'center', gap: space.m, borderRadius: radius.label, padding: space.l, minHeight: TOUCH + 16 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: space.m, borderRadius: radius.label, borderWidth: 2, padding: space.l, minHeight: TOUCH + 16 },
   resultCard: { backgroundColor: colors.lime, borderRadius: radius.hero, paddingVertical: space.xl },
   goalInput: { color: colors.ink, textAlign: 'center', padding: 0 },
-  paper: { backgroundColor: colors.paper, borderRadius: radius.card, padding: space.l + 2, gap: space.s },
+  paper: { backgroundColor: colors.card, borderRadius: radius.card, padding: space.l + 2, gap: space.s },
   footer: { paddingHorizontal: space.l, paddingTop: space.s, gap: space.s },
 });

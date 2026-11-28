@@ -267,14 +267,14 @@ export default function MealResultScreen() {
         {ready ? (
           <View style={styles.totals} accessible accessibilityLabel={`Total ${formatKcal(total)} kcal`}>
             <View>
-              <Text style={[type.caption, { color: colors.ink }]}>Total</Text>
-              <Text style={[type.display, { color: colors.ink, fontSize: 52 }]}>{formatKcal(total)}</Text>
-              <Text style={[type.caption, { color: colors.ink }]}>kcal from USDA</Text>
+              <Text style={[type.caption, { color: colors.muted }]}>Total</Text>
+              <Text style={[type.display, { color: colors.lime, fontSize: 52 }]}>{formatKcal(total)}</Text>
+              <Text style={[type.caption, { color: colors.muted }]}>kcal from USDA</Text>
             </View>
             <View style={styles.totalMacros}>
-              <Macro label="Protein" grams={sumOf(foundItems, 'proteinG')} />
-              <Macro label="Carbs" grams={sumOf(foundItems, 'carbsG')} />
-              <Macro label="Fat" grams={sumOf(foundItems, 'fatG')} />
+              <Macro label="Protein" grams={sumOf(foundItems, 'proteinG')} color={colors.protein} />
+              <Macro label="Carbs" grams={sumOf(foundItems, 'carbsG')} color={colors.carbs} />
+              <Macro label="Fat" grams={sumOf(foundItems, 'fatG')} color={colors.fat} />
             </View>
           </View>
         ) : null}
@@ -320,11 +320,11 @@ export default function MealResultScreen() {
 
 const sumOf = (list, key) => list.reduce((s, c) => s + (c[key] ?? 0), 0);
 
-function Macro({ label, grams }) {
+function Macro({ label, grams, color }) {
   return (
     <View style={{ alignItems: 'flex-end' }}>
-      <Text style={[type.caption, { color: colors.paperMuted }]}>{label}</Text>
-      <Text style={[type.bodyStrong, { color: colors.ink, fontWeight: '900' }]}>{formatGrams(grams)}</Text>
+      <Text style={[type.caption, { color: colors.muted }]}>{label}</Text>
+      <Text style={[type.bodyStrong, { color, fontWeight: '900' }]}>{formatGrams(grams)}</Text>
     </View>
   );
 }
@@ -357,7 +357,7 @@ const styles = StyleSheet.create({
   addRow: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: TOUCH + 4 },
 
   totals: {
-    backgroundColor: colors.paper,
+    backgroundColor: colors.card,
     borderRadius: radius.card,
     padding: space.l + 4,
     flexDirection: 'row',
