@@ -4,7 +4,7 @@
 > Repo: https://github.com/BekoBBV/NutriTrackerApp · local folder `C:\Users\User\Desktop\NutriScanApp`
 
 ## Current status
-**Phase 6 — Describe a meal in text (replaces voice): ✅ done 2026-11-28.** **Next: Phase 7 (barcode, water, calculated goal)**, plan first. Phase 5 done 2026-11-28: **SUBMITTABLE LINE reached**, the app runs on the iPhone without the PC via EAS Update. Phase 4 done 2026-11-28: backend live at `https://nutriscan-api-bfjl.onrender.com` (Render Free + Neon Free, Frankfurt).
+**Phase 7 — Barcode, search, water, calculated goal: ✅ done 2026-11-28.** **Next: Phase 8 (polish, README, submission)**, plan first. Phase 5 done 2026-11-28: **SUBMITTABLE LINE reached**, the app runs on the iPhone without the PC via EAS Update. Phase 4 done 2026-11-28: backend live at `https://nutriscan-api-bfjl.onrender.com` (Render Free + Neon Free, Frankfurt).
 
 **Start the app (Berk's terminal):** `cd mobile` → `npx.cmd expo start` → scan the QR with the iPhone camera (Expo Go). `mobile/.env` holds `EXPO_PUBLIC_API_URL` (Render URL) and `EXPO_PUBLIC_APP_KEY` (git-ignored). Tests: `npx jest` in `mobile/`.
 (Phase 2 was verified by Berk with Postman.)
@@ -24,7 +24,7 @@ Phase 2 test photo: Berk's plate image (chicken, rice, zucchini, creamed spinach
 | 4 Deploy backend | 1 day | ✅ done 2026-11-28 |
 | 5 Expo app core (**submittable line**) | 3–4 days | ✅ done 2026-11-28 |
 | 6 ~~Voice~~ Text description (Berk, 2026-11-28) | ½ day | ✅ done 2026-11-28 |
-| 7 Barcode, water, goal | 2 days | — |
+| 7 Barcode, water, goal | 2 days | ✅ done 2026-11-28 |
 | 8 Polish + submission | 1–2 days | — |
 
 ## Phase 3 — what exists now
@@ -289,3 +289,31 @@ iPhone (Expo Go, SDK 58) showed "hello from NutriScan backend" from the PC at `h
 - Render redeployed in ~100 s after the push; Flyway ran V2 on Neon. `node scripts/check-deploy.mjs https://nutriscan-api-bfjl.onrender.com`: **11/11 pass** (typed description 3.1 s: egg 100 g, banana 120 g; test entry with source TEXT saved + deleted = V2 applied).
 - EAS update group `037e17a9-38ea-4713-9688-e266daa67eb2` (preview, iOS); bundle checked (Render URL, app key, `/api/scan/text`, no LAN address). **Latest QR page for the defense:** https://expo.dev/accounts/beko26/projects/nutriscan/updates/037e17a9-38ea-4713-9688-e266daa67eb2
 - **Berk's phone-only test (mobile data, PC out of the loop): "Describe it" works end to end.**
+
+## Phase 7 — Barcode, manual search, water, calculated goal (done 2026-11-28)
+**Berk approved (2026-11-28):** the plan in 3 steps with a phone test each; Open Food Facts User-Agent **without a contact address** (`NutriScan/1.0 (student project)`, his choice; no email sent to outside services); the SQL of V3 and V4 before they ran. Migration numbers moved up by one (PLAN said V2/V3; V2 is the TEXT source).
+
+**Live finding (2026-11-28):** Open Food Facts lists **Red Bull (90162602) with 463 kcal per 100 ml**; the same entry says 194 kJ (= 46.4 kcal) and 11 g sugar (= 44 kcal). Taken blindly, one can would be 1,158 kcal instead of 116. -> Java plausibility check (`product/EnergyCheck`): kJ vs kcal (±2 kcal) and kcal vs 4/4/9 macros (> 15 kcal AND > 25 %, same thresholds as the label scan). A fix is only *suggested* when kJ and macros agree against the listed kcal; the app shows the warning and a "Use 46.4 kcal" button, the user decides.
+
+**7a — barcode + manual search (commit 9d13caf, Berk tested on the iPhone):**
+- `OpenFoodFactsClient`: API **v3** (recommended; unknown product = clean 404, v2 answers 200 + status 0), only the fields we use, timeout 8 s. `GET /api/products/{barcode}` (8-14 digits, checked before any call) -> `ProductDto`: name, brand, unit (ml from the pack size), per 100 values, kJ, `suggestedKcal`, servings ("1 serving (250 ml)", "Whole pack (500 g)", "100 ml"), warnings, source. Own rate limit **10/min** (`PRODUCT` kind): Open Food Facts allows 15 product reads/min per IP, and all lookups come from the one Render IP.
+- `GET /api/nutrition/search?q=` (2-100 chars): top 10 USDA foods with values per 100 g.
+- App: + sheet rows "Scan barcode" and "Search food". `app/scan/barcode.js` (expo-camera `CameraView`, EAN-13/8, UPC-A/E only, one scan handled, camera unmounted when not focused, type-in field). `app/product.js` (label card, orange suggestion box, serving chips; not found -> "Photograph the label" into the label flow). `app/search.js` (search on Enter, results, read-only label card, grams, meal). Entries: BARCODE / MANUAL, both verified.
+- Shared components now: `NutritionLabelCard`, `AmountPicker`, `MealChips`, `TopBar`; shared logic `lib/per100.js`. The label screen uses them too.
+- Fixtures: real Open Food Facts answers (Red Bull with the typo, the 404). `check-deploy`: barcode (suggested 46.4) + unknown barcode 404 + search.
+
+**7b — water (commit e7579f3, Flyway V3, Berk tested on the iPhone):**
+- V3: `water_entry` (amount 1-2000 ml CHECK, logged_at index) + `user_profile.daily_water_goal_ml` (default 2000, 500-6000). `GET/POST /api/water`, `DELETE /api/water/{id}`; "today" in Europe/Sofia like the food log.
+- App: white water card on Today (one dot per 250 ml of the goal, +250 / +500, Undo of the last drink; loads separately so a water problem never hides the food log), water goal in Settings.
+
+**7c — calculated goal + onboarding (commit 9b704f9, Flyway V4):**
+- V4: sex, age (18-100), height (120-230 cm), weight (35-300 kg), activity (5 levels), goal type, `goal_overridden`, `onboarding_done` (all CHECKed; INTEGER not SMALLINT so Hibernate `validate` matches Integer fields).
+- `GoalCalculator` (pure Java): Mifflin-St Jeor BMR × activity (1.2-1.9) -> −500 / ±0 / +300; a "lose" goal never below BMR; 800-6000; rounded to 10 kcal; water 33 ml/kg rounded to 250 (1,500-4,000). Returns the math as 4 lines. Unit tests with hand-worked numbers (25 y, 180 cm, 75 kg, moderate, lose -> BMR 1,755 -> 2,720 -> 2,220 kcal, water 2,500 ml). Numbers formatted with Locale.US (a Bulgarian default locale would print "1 755").
+- Override rules (`ProfileService`): body data sets the kcal goal unless the user typed their own (`goal_overridden`); typing exactly the suggestion clears it; "Use calculated goal" goes back; the water goal is suggested once, at the first onboarding.
+- Endpoints: `PUT /api/profile` (goals), `PUT /api/profile/body`, `POST /api/profile/onboarding/skip`, `POST /api/profile/goal/calculated`.
+- App: `app/onboarding.js` (full-screen: about you -> activity -> goal -> result with the editable goal and the 4 lines; Skip), shown once per app start while `onboardingDone` is false; Settings "Your body" (summary, the math, "Update body data") and "Use calculated goal" when the goal is the user's own.
+- Local run of V4 + all profile endpoints OK (2,220 kcal / 2,500 ml; own goal 2,400 -> overridden; back to calculated; age 12 -> 400); local profile row reset afterwards. `check-deploy` checks V4 read-only (never changes the real profile).
+
+**Checks:** backend **155 tests**, app **56 tests** (incl. TabBar component test), iOS bundle builds, expo-doctor 20/20. `check-deploy` on Render after 7c: **18/18** (V4 on Neon). EAS update `55fe7941-b6c0-489a-901b-3eb9514ad820` = **latest QR page for the defense:** https://expo.dev/accounts/beko26/projects/nutriscan/updates/55fe7941-b6c0-489a-901b-3eb9514ad820
+- **Berk's phone-only tests (mobile data, PC out of the loop):** 7a barcode + search, 7b water, 7c onboarding with the explained goal: all work.
+

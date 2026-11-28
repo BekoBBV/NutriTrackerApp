@@ -182,3 +182,24 @@ A: With a new Flyway migration, V2, never by editing V1 (it already ran on Neon)
 - The AI proposed and I accepted: reusing the meal screen and the USDA pipeline, the 300-character limit, testing the JSON shape live before coding (which overturned the Phase 2 assumption).
 - The AI wrote: the parser, the endpoint, V2, the "Describe it" screen and the tests.
 
+---
+
+## Phase 7 — Barcode, manual search, water, calculated goal
+
+**Q: Where do barcode values come from, and can you trust them?**
+A: From Open Food Facts, a free community database (API v3, no key; the app identifies itself with a User-Agent as they ask). Because volunteers type the values in, the backend checks them in Java before the app shows them. Live example: Red Bull is listed with 463 kcal per 100 ml, but the same entry says 194 kJ (= 46.4 kcal) and 11 g sugar (= 44 kcal). The check compares kcal with kJ and with the 4/4/9 macro estimate; only when two independent values agree against the listed one does it suggest a fix, and the user taps "Use 46.4 kcal" or keeps the value. Without the check one can would have been logged as 1,158 kcal.
+
+**Q: Why does the product lookup have its own rate limit?**
+A: Open Food Facts allows 15 product reads per minute per IP address, and every lookup comes from our one server on Render. A limit of 10 per minute in our backend keeps us under theirs, so one person scanning in a loop can't get the whole app blocked.
+
+**Q: How is the daily goal calculated?**
+A: In `GoalCalculator`, plain Java with unit tests: the Mifflin-St Jeor formula for resting energy (10 × kg + 6.25 × cm − 5 × age, +5 for men or −161 for women), times an activity factor from 1.2 to 1.9, then −500 kcal to lose about 0.5 kg a week, or +300 to gain slowly. A "lose" goal never goes below the resting energy, and everything stays within 800-6000 kcal. The app shows the math line by line, for example "BMR 1,755 × 1.55 = 2,720 − 500 = 2,220 kcal". The user can type their own number; then new body data no longer overwrites it.
+
+**Q: How did the database change in this phase?**
+A: Two new Flyway migrations, each shown to me before it ran: V3 (water table plus a water goal in the profile) and V4 (body data, the override flag and the onboarding flag), all with CHECK constraints matching the validation in Java and in the app. Old migrations were never edited. Each ran locally first, then on Neon with the deploy, and the deploy check proves it (water add/undo; V4 read-only, so it never changes my real profile).
+
+**What I decided vs. what the AI wrote (Phase 7)**
+- I decided: splitting the phase into three tested steps, no contact address in the Open Food Facts User-Agent, approving V3 and V4, and I tested barcode, search, water and onboarding on my iPhone.
+- The AI proposed and I accepted: the plausibility check after it found the Red Bull typo live, the own rate limit, Mifflin-St Jeor with moderate adjustments and the BMR floor, the override rules, the shared label card.
+- The AI wrote: the Open Food Facts client, the endpoints, both migrations, `GoalCalculator`, the screens and the tests.
+
