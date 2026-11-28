@@ -203,3 +203,6 @@ A: Two new Flyway migrations, each shown to me before it ran: V3 (water table pl
 - The AI proposed and I accepted: the plausibility check after it found the Red Bull typo live, the own rate limit, Mifflin-St Jeor with moderate adjustments and the BMR floor, the override rules, the shared label card.
 - The AI wrote: the Open Food Facts client, the endpoints, both migrations, `GoalCalculator`, the screens and the tests.
 
+**Q (Phase 8 code review): What happens when the user renames a food on the meal screen?**
+A: The new name goes through the same matching as the meal scan: the text model turns it into a USDA search term ("banana" -> "banana raw"), USDA returns real entries, and the text model picks one of them; the numbers still come only from USDA. Before, a simple word rule took USDA's first hit and chose "Bananas, dehydrated, or banana powder" (346 kcal per 100 g instead of 97). I tested it first: search terms alone fixed only half of eight test foods, terms plus the AI pick fixed all eight. If the AI is unavailable or the daily quota is used up, Calculate falls back to the old rule with a warning instead of failing, and a cap of 5 AI-matched foods per request plus 10 calculations per minute keeps this new use of the quota small.
+
