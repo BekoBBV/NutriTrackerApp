@@ -126,5 +126,16 @@ if (logged.json?.id) {
   check("delete test entry", del.status === 204, String(del.status));
 }
 
+// 9. Water (Phase 7b, table from migration V3): add, read today, undo.
+const drink = await call("POST", "/api/water", { body: { amountMl: 250 } });
+const waterDay = await call("GET", "/api/water");
+const drinkSeen = waterDay.json?.entries?.some((e) => e.id === drink.json?.id);
+check("water add + today (V3 applied)", drink.status === 201 && waterDay.status === 200 && drinkSeen,
+  `${drink.status}/${waterDay.status}, today ${waterDay.json?.totalMl} of ${waterDay.json?.goalMl} ml`);
+if (drink.json?.id) {
+  const undo = await call("DELETE", `/api/water/${drink.json.id}`);
+  check("water undo", undo.status === 204, String(undo.status));
+}
+
 console.log(`\n${failures === 0 ? "ALL CHECKS PASSED" : failures + " CHECK(S) FAILED"}`);
 process.exit(failures === 0 ? 0 : 1);

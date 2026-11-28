@@ -11,11 +11,16 @@ import { colors, radius, space, type } from '../../theme';
 // Same limits as the backend's ProfileDto (800-6000), checked here so the message is instant.
 const GOAL_MIN = 800;
 const GOAL_MAX = 6000;
+// Water goal: same limits as the database CHECK in V3.
+const WATER_MIN = 500;
+const WATER_MAX = 6000;
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const [goalText, setGoalText] = useState('');
   const [savedGoal, setSavedGoal] = useState(null);
+  const [waterText, setWaterText] = useState('');
+  const [savedWater, setSavedWater] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState(null);
@@ -27,6 +32,8 @@ export default function SettingsScreen() {
       const profile = await api.getProfile();
       setSavedGoal(profile.dailyKcalGoal);
       setGoalText(String(profile.dailyKcalGoal));
+      setSavedWater(profile.dailyWaterGoalMl);
+      setWaterText(String(profile.dailyWaterGoalMl));
     } catch (e) {
       setLoadError(e);
     }
@@ -52,15 +59,18 @@ export default function SettingsScreen() {
 
   const goal = Number.parseInt(goalText, 10);
   const goalValid = Number.isInteger(goal) && goal >= GOAL_MIN && goal <= GOAL_MAX;
-  const changed = goalValid && goal !== savedGoal;
+  const water = Number.parseInt(waterText, 10);
+  const waterValid = Number.isInteger(water) && water >= WATER_MIN && water <= WATER_MAX;
+  const changed = goalValid && waterValid && (goal !== savedGoal || water !== savedWater);
 
   const save = async () => {
     setSaving(true);
     setSaveMessage(null);
     try {
-      const profile = await api.updateProfile(goal);
+      const profile = await api.updateProfile(goal, water);
       setSavedGoal(profile.dailyKcalGoal);
-      setSaveMessage({ ok: true, text: 'Goal saved' });
+      setSavedWater(profile.dailyWaterGoalMl);
+      setSaveMessage({ ok: true, text: 'Goals saved' });
     } catch (e) {
       setSaveMessage({ ok: false, text: e.message });
     } finally {
@@ -101,7 +111,25 @@ export default function SettingsScreen() {
               <Text style={[type.small, { color: goalValid ? colors.paperMuted : '#B3261E' }]}>
                 {goalValid ? 'Between 800 and 6,000 kcal a day' : 'Enter a goal between 800 and 6,000 kcal'}
               </Text>
-              <PillButton label="Save goal" onPress={save} busy={saving} disabled={!changed} style={styles.save} />
+              <Text style={[type.smallStrong, { color: colors.ink, marginTop: space.m }]}>Water goal</Text>
+              <View style={styles.goalRow}>
+                <TextInput
+                  value={waterText}
+                  onChangeText={(t) => {
+                    setWaterText(t.replace(/[^0-9]/g, ''));
+                    setSaveMessage(null);
+                  }}
+                  keyboardType="number-pad"
+                  maxLength={4}
+                  style={[type.figure, styles.waterInput]}
+                  accessibilityLabel="Daily water goal in millilitres"
+                />
+                <Text style={[type.bodyStrong, { color: colors.ink }]}>ml</Text>
+              </View>
+              <Text style={[type.small, { color: waterValid ? colors.paperMuted : '#B3261E' }]}>
+                {waterValid ? 'Between 500 and 6,000 ml a day' : 'Enter a water goal between 500 and 6,000 ml'}
+              </Text>
+              <PillButton label="Save goals" onPress={save} busy={saving} disabled={!changed} style={styles.save} />
               {saveMessage ? (
                 <Text style={[type.smallStrong, { color: saveMessage.ok ? colors.ink : '#B3261E' }]}>
                   {saveMessage.text}
@@ -148,6 +176,7 @@ const styles = StyleSheet.create({
   paper: { backgroundColor: colors.paper, borderRadius: radius.card, padding: space.l + 4, gap: space.s },
   goalRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
   goalInput: { color: colors.ink, minWidth: 160, padding: 0 },
+  waterInput: { color: colors.ink, minWidth: 90, padding: 0 },
   save: { marginTop: space.s },
   card: { backgroundColor: colors.card, borderRadius: radius.card, padding: space.l + 4, gap: space.s },
 });

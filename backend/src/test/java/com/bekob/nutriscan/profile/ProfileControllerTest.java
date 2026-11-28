@@ -28,8 +28,8 @@ class ProfileControllerTest {
 
     @Test
     void getsAndUpdatesTheGoal() throws Exception {
-        when(service.get()).thenReturn(new ProfileDto(2000));
-        when(service.update(any())).thenReturn(new ProfileDto(2200));
+        when(service.get()).thenReturn(new ProfileDto(2000, 2000));
+        when(service.update(any())).thenReturn(new ProfileDto(2200, 2500));
 
         mockMvc.perform(get("/api/profile"))
                 .andExpect(status().isOk())
@@ -46,6 +46,11 @@ class ProfileControllerTest {
                 .andExpect(jsonPath("$.message").value(containsString("dailyKcalGoal")));
         mockMvc.perform(put("/api/profile").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
+        // Water goal (Phase 7b): 500-6000 ml like the database CHECK.
+        mockMvc.perform(put("/api/profile").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dailyKcalGoal\": 2000, \"dailyWaterGoalMl\": 100}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("dailyWaterGoalMl")));
         verify(service, never()).update(any());
     }
 }

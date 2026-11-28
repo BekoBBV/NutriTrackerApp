@@ -14,7 +14,13 @@ public class ProfileService {
 
     @Transactional(readOnly = true)
     public ProfileDto get() {
-        return new ProfileDto(load().getDailyKcalGoal());
+        return toDto(load());
+    }
+
+    /** Daily water goal in ml (Phase 7b) for the water card. */
+    @Transactional(readOnly = true)
+    public int dailyWaterGoalMl() {
+        return load().getDailyWaterGoalMl();
     }
 
     /** Daily kcal goal for the Today and Week screens. */
@@ -31,7 +37,14 @@ public class ProfileService {
     public ProfileDto update(ProfileDto request) {
         UserProfile profile = load();
         profile.setDailyKcalGoal(request.dailyKcalGoal());
-        return new ProfileDto(profile.getDailyKcalGoal());
+        if (request.dailyWaterGoalMl() != null) {
+            profile.setDailyWaterGoalMl(request.dailyWaterGoalMl());
+        }
+        return toDto(profile);
+    }
+
+    private static ProfileDto toDto(UserProfile p) {
+        return new ProfileDto(p.getDailyKcalGoal(), p.getDailyWaterGoalMl());
     }
 
     private UserProfile load() {

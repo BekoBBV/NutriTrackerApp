@@ -139,12 +139,26 @@ export function deleteEntry(id) {
   return request(`/api/log/${encodeURIComponent(id)}`, { method: 'DELETE', timeout: TIMEOUTS.write });
 }
 
+/** Today's water: { date, totalMl, goalMl, entries: [{ id, amountMl, loggedAt }] }. */
+export function getWater() {
+  return request('/api/water');
+}
+
+export function addWater(amountMl) {
+  return request('/api/water', { method: 'POST', body: { amountMl }, timeout: TIMEOUTS.write });
+}
+
+export function deleteWater(id) {
+  return request(`/api/water/${encodeURIComponent(id)}`, { method: 'DELETE', timeout: TIMEOUTS.write });
+}
+
 export function getProfile() {
   return request('/api/profile');
 }
 
-export function updateProfile(dailyKcalGoal) {
-  return request('/api/profile', { method: 'PUT', body: { dailyKcalGoal }, timeout: TIMEOUTS.write });
+/** Kcal goal plus, optionally, the water goal in ml (left out = unchanged). */
+export function updateProfile(dailyKcalGoal, dailyWaterGoalMl) {
+  return request('/api/profile', { method: 'PUT', body: { dailyKcalGoal, dailyWaterGoalMl }, timeout: TIMEOUTS.write });
 }
 
 export function scanLabel(photo, onProgress) {

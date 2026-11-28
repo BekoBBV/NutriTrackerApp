@@ -22,6 +22,10 @@ public class UserProfile {
     @Column(nullable = false)
     private int dailyKcalGoal;
 
+    /** Phase 7b, Flyway V3 (default 2000). */
+    @Column(name = "daily_water_goal_ml", nullable = false)
+    private int dailyWaterGoalMl;
+
     /** For JPA only. */
     protected UserProfile() {
     }
@@ -37,5 +41,13 @@ public class UserProfile {
 
     void setDailyKcalGoal(int dailyKcalGoal) {
         this.dailyKcalGoal = dailyKcalGoal;
+    }
+
+    public int getDailyWaterGoalMl() {
+        return dailyWaterGoalMl;
+    }
+
+    void setDailyWaterGoalMl(int dailyWaterGoalMl) {
+        this.dailyWaterGoalMl = dailyWaterGoalMl;
     }
 }

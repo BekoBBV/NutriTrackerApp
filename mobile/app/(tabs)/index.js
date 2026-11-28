@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import * as api from '../../api';
 import StatusCard from '../../components/StatusCard';
+import WaterCard from '../../components/WaterCard';
 import Chip from '../../components/Chip';
 import { ErrorBox, Loading } from '../../components/ScreenState';
 import { colors, radius, space, type } from '../../theme';
@@ -32,6 +33,18 @@ export default function TodayScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [selectedMeal, setSelectedMeal] = useState(null);
   const [banner, setBanner] = useState(null);
+  const [water, setWater] = useState(null);
+  const [waterError, setWaterError] = useState(null);
+
+  // Water loads on its own: a water problem must never hide the food log (and vice versa).
+  const loadWater = useCallback(async () => {
+    setWaterError(null);
+    try {
+      setWater(await api.getWater());
+    } catch (e) {
+      setWaterError(e);
+    }
+  }, []);
 
   const load = useCallback(async () => {
     setError(null);
@@ -49,7 +62,8 @@ export default function TodayScreen() {
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load]),
+      loadWater();
+    }, [load, loadWater]),
   );
 
   const status = day ? dayStatus(day.totals.kcal, day.goalKcal) : 'empty';
@@ -122,6 +136,7 @@ export default function TodayScreen() {
           onRefresh={() => {
             setRefreshing(true);
             load();
+            loadWater();
           }}
           tintColor={colors.text}
         />
@@ -150,6 +165,31 @@ export default function TodayScreen() {
       {day ? (
         <>
           <Macros totals={day.totals} />
+
+          {water ? (
+            <WaterCard
+              water={water}
+              onAdd={async (ml) => {
+                try {
+                  await api.addWater(ml);
+                } catch (e) {
+                  Alert.alert('Water not added', e.message);
+                }
+                await loadWater();
+              }}
+              onUndo={async () => {
+                const last = water.entries[water.entries.length - 1];
+                try {
+                  await api.deleteWater(last.id);
+                } catch (e) {
+                  Alert.alert('Not undone', e.message);
+                }
+                await loadWater();
+              }}
+            />
+          ) : waterError ? (
+            <Text style={[type.small, styles.staleNote]}>Water couldn't load: {waterError.message}</Text>
+          ) : null}
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {meals.map((m) => (
