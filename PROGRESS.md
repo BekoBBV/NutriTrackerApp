@@ -4,7 +4,7 @@
 > Repo: https://github.com/BekoBBV/NutriTrackerApp · local folder `C:\Users\User\Desktop\NutriScanApp`
 
 ## Current status
-**Phase 8 — Polish, README, submission: IN PROGRESS** (step 1 clean-up done; Berk: "start with 1"). Phase 7 done 2026-11-28. Phase 5 done 2026-11-28: **SUBMITTABLE LINE reached**, the app runs on the iPhone without the PC via EAS Update. Phase 4 done 2026-11-28: backend live at `https://nutriscan-api-bfjl.onrender.com` (Render Free + Neon Free, Frankfurt).
+**Phase 8 — Polish, README, submission: IN PROGRESS** (step 1 clean-up done; Berk: "start with 1"; **design v2.2 "B1"** done 2026-11-28, next: Nutri-Score discussion, then steps 2-6). Phase 7 done 2026-11-28. Phase 5 done 2026-11-28: **SUBMITTABLE LINE reached**, the app runs on the iPhone without the PC via EAS Update. Phase 4 done 2026-11-28: backend live at `https://nutriscan-api-bfjl.onrender.com` (Render Free + Neon Free, Frankfurt).
 
 **Start the app (Berk's terminal):** `cd mobile` → `npx.cmd expo start` → scan the QR with the iPhone camera (Expo Go). `mobile/.env` holds `EXPO_PUBLIC_API_URL` (Render URL) and `EXPO_PUBLIC_APP_KEY` (git-ignored). Tests: `npx jest` in `mobile/`.
 (Phase 2 was verified by Berk with Postman.)
@@ -352,3 +352,10 @@ Plan presented 2026-11-28 (clean-up, README with Bulgarian requirements map, def
   - Tests: 6 new (AI path, no AI for scan picks, quota fallback, text model down, USDA down, cap of 5). check-deploy: new check "renamed food matched sensibly"; live on Render: "banana" -> Banana, raw (97 kcal/100 g) in 1.7 s, all **19/19** checks pass.
 - Backend tests: **168**.
 
+**Design v2.2 "B1" (2026-11-28, /frontend-design).** Berk: the app was "too white and black"; Settings goals should have an Edit button instead of always-open fields; "Your body" was plain text. Three rounds of mockups (A/B/C, then B1/B2/B3, then grey cards with colored text); **Berk chose B1**.
+- Rule (header of `mobile/theme.js`): status color (lime / yellow / orange) **only** on the big kcal card and the week bars. All other cards are greyish black (`card #1A1A1C`, `surface #2A2A2D`) and the **text carries the topic color**: lime = kcal, sky blue `water #7CC8FF`, lavender `body #D2C4FF`, macros pink / yellow / mint (each > 7:1 contrast on the card). White paper stays only for the scanned nutrition label (it imitates a printed label), selected chips and the "Added" banner.
+- Not chosen: B2 (amber kcal goal clashed with the "near goal" yellow), C (a pastel lime blurred what lime means).
+- **Step 1 (commit b284d8b):** Today macros, water card, Week tiles, Add sheet, Describe, meal totals, onboarding and the ⓘ sheet moved from white paper to grey cards with colored text.
+- **Step 2 (commit 1246a82):** Settings rebuilt. Daily and water goal shown as big colored numbers with an **Edit** pill that opens a form sheet (`app/edit-goal.js`): − / + in 50 kcal or 250 ml steps that snap to round numbers (2,237 + → 2,250), typing still works, limits 800-6,000 kcal / 500-6,000 ml with a red sentence and Save disabled. Logic in `lib/goals.js` with tests. The sheet sends both goals because PUT /api/profile always needs the kcal goal; the backend still decides from the number whether the goal is the user's own. "Your body" = six lavender tiles (`bodyTiles` in `lib/onboarding.js`), Resting › Daily use › Suggested, and "Show the calculation" for the formula lines.
+- Checks: lint 0, app tests **66** (9 suites), EAS update on the preview branch (bundle points at Render, no LAN address); Berk tested both steps on his iPhone: "Works, continue".
+- Nutri-Score (Berk asked, discussion postponed until after the design): proposal = official grade from Open Food Facts for barcode products only (live: Red Bull and Nutella both "e"), no computed score for USDA foods (fruit/vegetable share and category are missing, so it would be partly invented); first version without a DB change.

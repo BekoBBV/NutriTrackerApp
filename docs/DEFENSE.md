@@ -206,3 +206,17 @@ A: Two new Flyway migrations, each shown to me before it ran: V3 (water table pl
 **Q (Phase 8 code review): What happens when the user renames a food on the meal screen?**
 A: The new name goes through the same matching as the meal scan: the text model turns it into a USDA search term ("banana" -> "banana raw"), USDA returns real entries, and the text model picks one of them; the numbers still come only from USDA. Before, a simple word rule took USDA's first hit and chose "Bananas, dehydrated, or banana powder" (346 kcal per 100 g instead of 97). I tested it first: search terms alone fixed only half of eight test foods, terms plus the AI pick fixed all eight. If the AI is unavailable or the daily quota is used up, Calculate falls back to the old rule with a warning instead of failing, and a cap of 5 AI-matched foods per request plus 10 calculations per minute keeps this new use of the quota small.
 
+---
+
+## Phase 8 — Design v2.2 (color and Settings)
+
+**Q: Why are almost all cards dark grey, with the color only in the text?**
+A: Color in this app has meaning, so it must not be spent on decoration. The background color of the big kcal card (and the week bars) is the only place that says how the day is going: lime within the goal, yellow from 90 %, orange over. If other cards were lime or yellow too, you could no longer read that signal at a glance. So every other card is the same greyish black, and the text says which topic it belongs to: lime for kcal, blue for water, lavender for body data, pink / yellow / mint for protein / carbs / fat. I checked each text color for contrast on the grey card (all above 7:1). The only white card left is the scanned nutrition label, because it imitates the printed label on the package.
+
+**Q: Why does Settings use an Edit button and a sheet instead of input fields?**
+A: The goals were always-open text fields, so a stray tap could change them and you needed a separate "Save goals" button. Now Settings only shows the numbers; Edit opens a sheet with − and + in round steps (50 kcal, 250 ml) that also accepts typing, checks the same limits as the database (800-6,000 kcal, 500-6,000 ml) and keeps Save disabled until the value is valid and different. The step logic is a small pure function with unit tests. The sheet sends both goals because the backend endpoint needs the kcal goal; the server decides from the number whether it is the user's own goal, so editing only the water goal never marks the kcal goal as overridden.
+
+**What I decided vs. what the AI wrote (design v2.2)**
+- I decided: that the app needed more color, the Edit button idea and nicer body data; I chose B1 from three rounds of mockups (first tinted cards, then "just greyish black and colors for the text") and tested both steps on my iPhone.
+- The AI proposed and I accepted: keeping status color only on the kcal card and week bars, the topic colors, the − / + sheet with snapping steps, the body tiles with the Resting › Daily use › Suggested row.
+- The AI wrote: the theme changes, the edit sheet, the new Settings screen, `lib/goals.js`, `bodyTiles` and their tests.
