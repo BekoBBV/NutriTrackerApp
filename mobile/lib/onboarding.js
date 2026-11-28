@@ -13,19 +13,32 @@ export const SEXES = [
 ];
 
 // Same factors and words as GoalCalculator.ActivityLevel on the server.
+// `short` fits a small tile in Settings → Your body.
 export const ACTIVITIES = [
-  { value: 'SEDENTARY', label: 'Mostly sitting', note: 'Little or no exercise · × 1.2' },
-  { value: 'LIGHT', label: 'Lightly active', note: 'Exercise 1-3 days a week · × 1.375' },
-  { value: 'MODERATE', label: 'Moderately active', note: 'Exercise 3-5 days a week · × 1.55' },
-  { value: 'ACTIVE', label: 'Very active', note: 'Hard exercise 6-7 days a week · × 1.725' },
-  { value: 'VERY_ACTIVE', label: 'Extremely active', note: 'Very hard exercise or a physical job · × 1.9' },
+  { value: 'SEDENTARY', label: 'Mostly sitting', short: 'Sitting', note: 'Little or no exercise · × 1.2' },
+  { value: 'LIGHT', label: 'Lightly active', short: 'Light', note: 'Exercise 1-3 days a week · × 1.375' },
+  { value: 'MODERATE', label: 'Moderately active', short: 'Moderate', note: 'Exercise 3-5 days a week · × 1.55' },
+  { value: 'ACTIVE', label: 'Very active', short: 'Active', note: 'Hard exercise 6-7 days a week · × 1.725' },
+  { value: 'VERY_ACTIVE', label: 'Extremely active', short: 'Very active', note: 'Very hard exercise or a physical job · × 1.9' },
 ];
 
 export const GOALS = [
-  { value: 'LOSE', label: 'Lose weight', note: '− 500 kcal a day, about 0.5 kg a week' },
-  { value: 'MAINTAIN', label: 'Keep my weight', note: 'Eat what you use' },
-  { value: 'GAIN', label: 'Gain weight', note: '+ 300 kcal a day, slowly' },
+  { value: 'LOSE', label: 'Lose weight', short: 'Lose', note: '− 500 kcal a day, about 0.5 kg a week' },
+  { value: 'MAINTAIN', label: 'Keep my weight', short: 'Keep', note: 'Eat what you use' },
+  { value: 'GAIN', label: 'Gain weight', short: 'Gain', note: '+ 300 kcal a day, slowly' },
 ];
+
+/** Body data -> the six tiles in Settings: [value, label]. */
+export function bodyTiles(body) {
+  return [
+    [body.sex === 'MALE' ? 'Male' : 'Female', 'Sex'],
+    [String(body.age), 'Age'],
+    [`${body.heightCm} cm`, 'Height'],
+    [`${Math.round(body.weightKg * 10) / 10} kg`, 'Weight'],
+    [ACTIVITIES.find((a) => a.value === body.activityLevel)?.short ?? '–', 'Activity'],
+    [GOALS.find((g) => g.value === body.goalType)?.short ?? '–', 'Goal'],
+  ];
+}
 
 const num = (text) => {
   const n = Number(String(text ?? '').trim().replace(',', '.'));

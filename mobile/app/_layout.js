@@ -20,6 +20,17 @@ export default function RootLayout() {
             contentStyle: { backgroundColor: colors.card },
           }}
         />
+        {/* Settings → Edit: the same kind of sheet, for the kcal or water goal. */}
+        <Stack.Screen
+          name="edit-goal"
+          options={{
+            presentation: 'formSheet',
+            sheetAllowedDetents: 'fitToContents',
+            sheetGrabberVisible: true,
+            sheetCornerRadius: 26,
+            contentStyle: { backgroundColor: colors.card },
+          }}
+        />
         {/* Scan results: no swipe-back, so a half-edited label isn't lost by accident. */}
         <Stack.Screen name="scan/label" options={{ gestureEnabled: false }} />
         <Stack.Screen name="scan/meal" options={{ gestureEnabled: false }} />

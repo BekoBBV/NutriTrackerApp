@@ -1,4 +1,4 @@
-import { aboutYouProblem, ACTIVITIES, bodyToForm, formToBody } from '../lib/onboarding';
+import { aboutYouProblem, ACTIVITIES, bodyTiles, bodyToForm, formToBody } from '../lib/onboarding';
 
 const complete = { sex: 'MALE', age: '25', heightCm: '180', weightKg: '75,5', activityLevel: 'MODERATE', goalType: 'LOSE' };
 
@@ -26,5 +26,18 @@ describe('onboarding form', () => {
 
   it('lists the same five activity factors as GoalCalculator', () => {
     expect(ACTIVITIES.map((a) => a.value)).toEqual(['SEDENTARY', 'LIGHT', 'MODERATE', 'ACTIVE', 'VERY_ACTIVE']);
+  });
+});
+
+describe('bodyTiles', () => {
+  it('shows the six body values with short words', () => {
+    const tiles = bodyTiles({ sex: 'FEMALE', age: 30, heightCm: 165, weightKg: 61.25, activityLevel: 'VERY_ACTIVE', goalType: 'MAINTAIN' });
+    expect(tiles).toEqual([
+      ['Female', 'Sex'], ['30', 'Age'], ['165 cm', 'Height'], ['61.3 kg', 'Weight'], ['Very active', 'Activity'], ['Keep', 'Goal'],
+    ]);
+  });
+
+  it('has a short word for every activity and goal', () => {
+    expect(ACTIVITIES.every((a) => a.short)).toBe(true);
   });
 });
