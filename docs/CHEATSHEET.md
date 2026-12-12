@@ -1,6 +1,6 @@
 # NutriScan: defense cheat sheet
 
-The short version of [`docs/DEFENSE.md`](DEFENSE.md), to read the evening before and to keep open during the defense. The full answers are in DEFENSE.md.
+The short version of my defense notes, to read the evening before and to keep open during the defense. The full answers are in my local notes (not in the repo).
 
 ---
 

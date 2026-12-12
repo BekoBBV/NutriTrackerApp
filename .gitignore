@@ -55,3 +55,6 @@ desktop.ini
 
 # ---------- Claude Code local settings ----------
 .claude/settings.local.json
+
+# ---------- Private defense notes (kept on this PC only, Berk 2026-12-12) ----------
+docs/DEFENSE.md

@@ -185,7 +185,7 @@ node scripts/check-deploy.mjs <backend URL>   # live end-to-end check of a runni
 ```
 backend/    Spring Boot API: controllers, services, Cloudflare/USDA/Open Food Facts clients, Flyway migrations
 mobile/     Expo app: screens (app/), components, pure logic with tests (lib/), the only network file (api.js)
-docs/       defense notes and the cheat sheet
+docs/       the defense cheat sheet
 scripts/    live deploy check, vision test script
 samples/    test images (a Bulgarian nutrition label, a plate of food)
 ```
@@ -193,7 +193,6 @@ samples/    test images (a Bulgarian nutrition label, a plate of food)
 **Project documents:**
 - [`PLAN.md`](PLAN.md): the original plan.
 - [`PROGRESS.md`](PROGRESS.md): what was built in each phase, with decisions and test results.
-- [`docs/DEFENSE.md`](docs/DEFENSE.md): questions and answers about every part.
-- [`docs/CHEATSHEET.md`](docs/CHEATSHEET.md): the short version.
+- [`docs/CHEATSHEET.md`](docs/CHEATSHEET.md): the defense cheat sheet.
 
-**Built with AI assistance (Claude Code).** For every phase, [`docs/DEFENSE.md`](docs/DEFENSE.md) records what I decided, what the AI proposed and what it wrote.
+**Built with AI assistance (Claude Code).** [`PROGRESS.md`](PROGRESS.md) records, phase by phase, what I decided and why.
